@@ -44,6 +44,8 @@ Chaque bibliothèque dispose de 500 références au maximum. Une même URL peut 
 
 ## Elementor et shortcodes
 
+Depuis **1.30.0**, le widget **BSC TV — Grille du jour par chaîne** affiche World et France sur deux lignes, avec leurs logos à gauche et une journée commune. Choisir les deux antennes ou une seule ; les horaires, musiques, images, créateurs et couleurs sont personnalisables. Le shortcode `[bsc_tv_daily_grid station="both"]` propose la même vue. [Mode d’emploi](DAILY_GRID.md).
+
 Le **Live Player 24/7**, le **Programme du jour**, la **Pastille Live** et les widgets du programme proposent un champ **Chaîne TV**. Choisir la même chaîne pour le lecteur, sa liste et sa pastille. Les réglages de style existants restent disponibles pour chaque widget.
 
 ```text

@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.30.0 · Grille du jour par chaîne** : nouveau widget Elementor avec une ligne World et une ligne France, logos fixes à gauche, horaires communs et tous les programmes connus de la journée. Émissions en cours, directs, musiques, images et liens BSC BDD suivent les grilles des deux antennes. Couleurs, dimensions, liens et typographies sont personnalisables. [Utilisation et réglages](DAILY_GRID.md).
+
 **1.29.0 · Fiabilité et fluidité** : réparation des grilles saturées, catalogue équilibré entre sources World et France, préférence réglable pour les émissions de cinq minutes ou plus, imports sans réécritures inutiles et bilans Infomaniak fondés sur les contrôles réels. Les widgets gèrent les connexions bloquées, les onglets masqués et les remplacements Elementor. L'import lourd reste limité à un passage quotidien. [Audit, corrections, validation et limites](AUDIT_1.29.0.md).
 
 **1.28.1 · Pastille LIVE et logos** : le mode World et France affiche uniquement le point rouge clignotant et **LIVE**, puis les deux logos côte à côte. Un clic sur un logo ouvre le programme de sa chaîne, avec l’émission en cours, les suivantes et le lien de lecture. Le survol ne l’ouvre pas. Couleurs, typographie, animation, tailles et espacements restent personnalisables dans Elementor. La reprise après live conserve aussi les horaires des programmes dont la publication est encore à venir.
