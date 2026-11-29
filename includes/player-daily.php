@@ -76,11 +76,11 @@ final class BSC_TV_Player_Daily {
 					$state = BSC_TV_Player_Import::run( true, $sync_lock );
 					if ( is_wp_error( $state ) ) { $report['error'] = $state->get_error_message(); break; }
 					++$report['pages'];
-					$report['remaining'] = count( $state['pending'] );
-					foreach ( array( 'created', 'updated', 'unchanged', 'skipped', 'errors' ) as $field ) { $report[ $field ] = $state[ $field ] ?? 0; }
+					$report['remaining'] = count( $state['pending'] ) + count( $state['deferred'] ?? array() );
+					foreach ( array( 'created', 'updated', 'unchanged', 'skipped', 'errors', 'scanned', 'filtered', 'short_formats' ) as $field ) { $report[ $field ] = $state[ $field ] ?? 0; }
 					update_option( self::REPORT, $report, false );
 				} while ( $state['pending'] && $report['pages'] < max( 1, min( 10000, $max_pages ) ) && microtime( true ) + 30 < $deadline );
-				$report['status'] = is_wp_error( $state ) || ! empty( $state['pending'] ) ? 'partial' : ( empty( $state['errors'] ) ? 'completed' : 'completed_with_errors' );
+				$report['status'] = is_wp_error( $state ) || ! empty( $state['pending'] ) || ! empty( $state['deferred'] ) ? 'partial' : ( empty( $state['errors'] ) ? 'completed' : 'completed_with_errors' );
 			} catch ( Throwable $error ) {
 				$report['status'] = 'partial';
 				$report['error'] = 'Le traitement a été interrompu. La progression est conservée pour le prochain passage quotidien.';

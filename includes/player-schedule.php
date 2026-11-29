@@ -65,6 +65,7 @@ final class BSC_TV_Player_Schedule {
 		if ( ! empty( $settings['max_channel_streak'] ) ) { $signature[] = array( 'channel-streak-v1', $settings['max_channel_streak'] ); }
 		if ( ! empty( $settings['prefer_full_programmes'] ) ) { $signature[] = 'prefer-full-programmes-v1'; }
 		if ( BSC_TV_Player::minimum_programme_seconds( $settings ) ) { $signature[] = array( 'minimum-programme-v1', BSC_TV_Player::minimum_programme_seconds( $settings ) ); }
+		if ( 'mixed' === ( $settings['short_programmes'] ?? '' ) ) { $signature[] = 'short-formats-mixed-v1'; }
 		// An untouched, disabled music module must preserve pre-existing automatic choices.
 		if ( ! empty( $settings['music']['enabled'] ) || $has_music ) { $signature[] = array( 'random-music-v3-animations', $settings['music'] ?? array() ); }
 		return hash( 'sha256', json_encode( $signature ) );
@@ -90,6 +91,13 @@ final class BSC_TV_Player_Schedule {
 
 	/** Pure automatic fill. A catalogue change may refresh only the tail after the last manual choice. */
 	public static function replenish( $state, $pool, $settings, $now, $force = false ) {
+		if ( 'mixed' === ( $settings['short_programmes'] ?? '' ) && 'mixed' !== ( $state['plan_short_mode'] ?? '' ) && empty( $state['live'] ) && empty( $state['standby'] ) ) {
+			// An explicit change of formats remixes only the automatic tail, preserving commitments.
+			$keep = 0;
+			foreach ( $state['plan'] ?? array() as $index => $row ) { if ( $row['fixed'] ?? true ) { $keep = $index + 1; } }
+			$state['plan'] = array_slice( $state['plan'] ?? array(), 0, $keep );
+			$state['live_grid_until'] = 0; $state['plan_source'] = ''; $state['plan_short_mode'] = 'mixed';
+		}
 		$state = BSC_TV_Player_Recovery::repair( $state, $pool, $now, $settings );
 		if ( ! $force && ! self::needs_refresh( $state, $pool, $settings, $now ) ) { return $state; }
 		$source = self::signature( $pool, $settings );

@@ -11,6 +11,7 @@ define( 'DB_PATH', $database );
 $wp_filter['option_active_plugins'][10][] = array( 'function' => static function ( $plugins ) { return array_values( array_diff( $plugins, array( 'bsc-tv/bsc-tv.php' ) ) ); }, 'accepted_args' => 1 );
 $wp_filter['plugins_loaded'][0][] = array( 'function' => static function () { require dirname( __DIR__ ) . '/bsc-tv.php'; }, 'accepted_args' => 0 );
 require $fixture . '/wp-load.php';
+update_option( BSC_TV_Player_Import::SCOPE, 'recent', false ); // This fixture verifies optional twelve-month enrichment.
 require_once ABSPATH . 'wp-admin/includes/template.php';
 require_once dirname( __DIR__ ) . '/includes/player-admin.php';
 require_once dirname( __DIR__ ) . '/includes/music-admin.php';

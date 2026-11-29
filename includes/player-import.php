@@ -1,6 +1,7 @@
 <?php
 
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/player-history.php';
 
 /** Enrich the existing show catalogue with public, completed videos during the daily import. */
 final class BSC_TV_Player_Import {
@@ -10,6 +11,8 @@ final class BSC_TV_Player_Import {
 	const ORIGIN = '_bsc_tv_player_replay_origin';
 	const REPORT = '_bsc_tv_player_replay_report';
 	const MAX_PAGES = 100;
+	const SCOPE = 'bsc_tv_import_history_scope';
+	public static function scope() { return 'recent' === get_option( self::SCOPE, 'all' ) ? 'recent' : 'all'; }
 
 	public static function register() {
 		add_action( 'init', array( __CLASS__, 'schedule' ), 20 );
@@ -66,9 +69,20 @@ final class BSC_TV_Player_Import {
 	}
 
 	/** Include nonpublic and password-protected posts so an import cannot recreate an excluded video. */
-	public static function index() {
+	public static function index( $keys = null ) {
 		$index = array();
-		foreach ( get_posts( array( 'post_type' => BSC_TV_Content::SHOW, 'post_status' => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash', BSC_TV_Content::ARCHIVED ), 'posts_per_page' => -1, 'orderby' => 'ID', 'order' => 'ASC', 'update_post_term_cache' => false ) ) as $post ) {
+		$args = array( 'post_type' => BSC_TV_Content::SHOW, 'post_status' => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash', BSC_TV_Content::ARCHIVED ), 'posts_per_page' => -1, 'orderby' => 'ID', 'order' => 'ASC', 'update_post_term_cache' => false );
+		if ( null !== $keys ) {
+			$keys = array_slice( array_values( array_unique( array_filter( (array) $keys, 'is_string' ) ) ), 0, 50 );
+			if ( ! $keys ) { return array(); }
+			$args['meta_query'] = array( 'relation' => 'OR', array( 'key' => self::ORIGIN, 'value' => $keys, 'compare' => 'IN' ) );
+			foreach ( $keys as $key ) {
+				$parts = explode( ':', $key, 2 ); $id = $parts[1] ?? '';
+				if ( 'twitch' === $parts[0] ) { $id = ltrim( $id, 'v' ); }
+				if ( $id ) { $args['meta_query'][] = array( 'key' => BSC_TV_Content::DATA, 'value' => $id, 'compare' => 'LIKE' ); }
+			}
+		}
+		foreach ( get_posts( $args ) as $post ) {
 			$resource = BSC_TV_Player::resource( BSC_TV_Content::data( $post->ID )['url'] ?? '' );
 			$origin = get_post_meta( $post->ID, self::ORIGIN, true );
 			if ( $resource ) { $index[ BSC_TV_Player::resource_key( $resource ) ][] = $post; }
@@ -115,6 +129,7 @@ final class BSC_TV_Player_Import {
 	public static function run( $external = false, $held_lock = null ) {
 		if ( ! $external ) { return new WP_Error( 'import_external', 'Utilisez la tâche quotidienne Infomaniak.' ); }
 		if ( ! BSC_TV_Stations::any_enabled() ) { return new WP_Error( 'import_disabled', 'Le lecteur est désactivé.' ); }
+		if ( 'all' === self::scope() ) { return BSC_TV_Player_History::run( $held_lock ); }
 		$lock = $held_lock ?: BSC_TV_Content::lock( BSC_TV_Sync::LOCK );
 		if ( ! $lock ) { return new WP_Error( 'import_busy', 'Une synchronisation est déjà en cours.' ); }
 		$changed = false;
@@ -122,6 +137,7 @@ final class BSC_TV_Player_Import {
 			wp_cache_delete( self::STATE, 'options' );
 			wp_cache_delete( 'notoptions', 'options' );
 			$state = (array) get_option( self::STATE, array() );
+			if ( 'all' === ( $state['mode'] ?? '' ) ) { $state = array(); }
 			$state += array( 'unchanged' => 0 );
 			$channels = self::channels();
 			$now = time();

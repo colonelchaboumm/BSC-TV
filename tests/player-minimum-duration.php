@@ -65,4 +65,13 @@ tv_check( empty( $gap['vod'] ), 'Recovery does not start a new long episode just
 $empty = BSC_TV_Player_Recovery::ensure( array( 'vod' => null, 'plan' => array() ), array( $short['key'] => $short ), $strict, $now );
 tv_check( empty( $empty['vod'] ) && 'no_programme' === $empty['recovery_notice']['reason'], 'A short-only catalogue is diagnosed rather than pretending it can fill the antenna' );
 tv_check( BSC_TV_Player_Schedule::signature( $minimum_pool, $strict ) !== BSC_TV_Player_Schedule::signature( $minimum_pool, $off ), 'Changing the duration minimum invalidates the automatic planning signature' );
+$mixed_options = $wall; $mixed_options['short_programmes'] = 'mixed'; $mixed_options['minimum_programme_minutes'] = 0; $mixed_options['prefer_full_programmes'] = false;
+$old_grid = $base; $old_grid['live_grid_until'] = $now + 72 * HOUR_IN_SECONDS; $old_grid['plan'] = BSC_TV_Player_Schedule::build( $base, $minimum_pool, $strict, $now );
+$mixed_grid = BSC_TV_Player_Schedule::replenish( $old_grid, $minimum_pool, $mixed_options, $now, true );
+tv_check( $mixed_grid['vod'] === $base['vod'] && 'mixed' === $mixed_grid['plan_short_mode'] && in_array( $short['key'], array_column( $mixed_grid['plan'], 'key' ), true ), 'Enabling mixed formats preserves the current programme and admits Shorts into the formerly protected automatic tail' );
+$still_live = $old_grid; $still_live['live'] = $live;
+$preserved_live = BSC_TV_Player_Schedule::replenish( $still_live, $minimum_pool, $mixed_options, $now, true );
+tv_check( $preserved_live['live'] === $live && empty( $preserved_live['plan_short_mode'] ) && array_slice( $preserved_live['plan'], 0, count( $old_grid['plan'] ) ) === $old_grid['plan'], 'Switching to mixed formats defers reshuffling while a confirmed live is still active' );
+$mixed_again = BSC_TV_Player_Schedule::replenish( $mixed_grid, $minimum_pool, $mixed_options, $now, true );
+tv_check( $mixed_again['plan'] === $mixed_grid['plan'], 'Once applied, the mixed-format policy does not reshuffle the grid at each refresh' );
 echo "OK {$checks} automatic minimum-duration checks.\n";

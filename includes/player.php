@@ -35,6 +35,7 @@ final class BSC_TV_Player {
 	public static function settings() {
 		$defaults = 'fr' === BSC_TV_Stations::current() ? array( 'enabled' => false, 'recent' => 'rotation', 'live_priority' => true ) : array();
 		$input = (array) get_option( BSC_TV_Stations::key( self::SETTINGS ), $defaults );
+		$shorts = in_array( $input['short_programmes'] ?? '', array( 'mixed', 'filtered' ), true ) ? $input['short_programmes'] : ( 'fr' === BSC_TV_Stations::current() ? 'mixed' : 'filtered' );
 		return array(
 			'enabled' => ! empty( $input['enabled'] ),
 			'watch_url' => is_scalar( $input['watch_url'] ?? null ) ? BSC_TV_Content::url( $input['watch_url'] ) : ( 'main' === BSC_TV_Stations::current() ? BSC_TV_Display::LIVE_PAGE : '' ),
@@ -46,8 +47,9 @@ final class BSC_TV_Player {
 			'repeat_hours' => max( 0, min( 168, (float) ( $input['repeat_hours'] ?? 6 ) ) ),
 			'tolerance' => max( 3, min( 30, (int) ( $input['tolerance'] ?? 8 ) ) ),
 			'max_channel_streak' => max( 0, min( 10, (int) ( $input['max_channel_streak'] ?? 3 ) ) ),
-			'prefer_full_programmes' => ! array_key_exists( 'prefer_full_programmes', $input ) || ! empty( $input['prefer_full_programmes'] ),
-			'minimum_programme_minutes' => max( 0, min( 120, (int) ( $input['minimum_programme_minutes'] ?? ( 'fr' === BSC_TV_Stations::current() ? 5 : 0 ) ) ) ),
+			'short_programmes' => $shorts,
+			'prefer_full_programmes' => 'mixed' !== $shorts && ( ! array_key_exists( 'prefer_full_programmes', $input ) || ! empty( $input['prefer_full_programmes'] ) ),
+			'minimum_programme_minutes' => 'mixed' === $shorts ? 0 : max( 0, min( 120, (int) ( $input['minimum_programme_minutes'] ?? 0 ) ) ),
 			'enrich_archives' => ! array_key_exists( 'enrich_archives', $input ) || ! empty( $input['enrich_archives'] ),
 			'timezone' => wp_timezone_string(),
 			'music' => class_exists( 'BSC_TV_Music' ) ? BSC_TV_Music::settings() : array(),
