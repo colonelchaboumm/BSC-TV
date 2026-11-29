@@ -3,7 +3,7 @@
 
 	const instances = new WeakMap();
 	const sdks = new Map();
-	let automaticPlayerClaimed = false;
+	const joinedPlayers = new Set();
 	let playerNumber = 0;
 	const safeURL = value => {
 		try {
@@ -75,6 +75,7 @@
 			this.liveHasPlayed = false;
 			this.player = null;
 			this.loading = false;
+			this.disposed = false;
 			this.timer = null;
 			this.readyTimer = null;
 			this.lastSeek = -Infinity;
@@ -115,16 +116,18 @@
 			this.animationAudio?.addEventListener('error', () => { this.failedAnimationAudioSources.add(safeURL(this.animationAudio.src)); this.stopAnimationAudio(); this.controls(); });
 			this.visibility = () => {
 				this.liveStalledAt = null;
-				if (document.hidden) { this.pauseTransition(true); this.musicVideo?.pause(); this.stopAnimationAudio(false); }
+				if (document.hidden) { window.clearTimeout(this.timer); this.pauseTransition(true); this.musicVideo?.pause(); this.stopAnimationAudio(false); }
 				else { this.claimAutoplay(); if (this.waitingForPlayback && this.transition?.hidden) this.showTransition(); if (this.data?.current?.resource?.platform === 'identity') this.showMusic(this.data.current); this.request(); }
 			};
 			document.addEventListener('visibilitychange', this.visibility);
 			this.pulse = window.setInterval(() => this.tick(), 1000);
-			this.observer = new IntersectionObserver(entries => {
-				this.inView = entries.some(entry => entry.intersectionRatio >= .5);
-				if (this.claimAutoplay()) this.request();
-			}, { threshold: .5 });
-			this.observer.observe(root);
+			if (typeof IntersectionObserver === 'function') {
+				this.observer = new IntersectionObserver(entries => {
+					this.inView = entries.some(entry => entry.intersectionRatio >= .5);
+					if (this.claimAutoplay()) this.request();
+				}, { threshold: .5 });
+				this.observer.observe(root);
+			} else { this.inView = true; this.claimAutoplay(); }
 			this.request();
 		}
 
@@ -132,8 +135,9 @@
 		text(selector, value) { const node = this.root.querySelector(selector); if (node) node.textContent = value || ''; }
 		status(message) { this.message.textContent = message; }
 		claimAutoplay() {
-			if (!this.root.isConnected || this.joined || !this.inView || this.root.dataset.autoplay !== '1' || automaticPlayerClaimed || document.hidden) return false;
-			automaticPlayerClaimed = true;
+			for (const player of joinedPlayers) if (!player.root.isConnected) player.dispose();
+			if (this.disposed || !this.root.isConnected || this.joined || !this.inView || this.root.dataset.autoplay !== '1' || joinedPlayers.size || document.hidden) return false;
+			joinedPlayers.add(this);
 			this.joined = true;
 			return true;
 		}
@@ -387,18 +391,22 @@
 
 		async request() {
 			if (!this.root.isConnected) { this.dispose(); return; }
-			if (this.loading || document.hidden) return;
-			const endpoint = new URL(this.root.dataset.bscPlayer, document.baseURI);
-			if (endpoint.origin !== location.origin) return;
+			if (this.disposed || this.loading || document.hidden) return;
+			let endpoint;
+			try {
+				endpoint = new URL(this.root.dataset.bscPlayer, document.baseURI);
+				if (endpoint.origin !== location.origin || !['http:', 'https:'].includes(endpoint.protocol) || !(/\/bsc-tv\/v1\/player\/?$/.test(endpoint.pathname) || endpoint.searchParams.get('rest_route') === '/bsc-tv/v1/player')) return;
+			} catch { return; }
 			this.loading = true;
 			window.clearTimeout(this.timer);
 			const began = performance.now();
-			const controller = new AbortController();
+			const controller = this.controller = new AbortController();
 			const timeout = window.setTimeout(() => controller.abort(), 12000);
 			try {
 				const response = await fetch(endpoint, { cache: 'no-store', credentials: 'same-origin', signal: controller.signal });
 				if (!response.ok) throw new Error('Programme temporairement indisponible.');
 				const data = await response.json();
+				if (this.disposed || !this.root.isConnected) return;
 				if (!Number.isFinite(data.server_time) || !Array.isArray(data.next)) throw new Error('Programme invalide.');
 				this.clock = data.server_time + (performance.now() - began) / 2000 - performance.now() / 1000;
 				if (this.failedLive) {
@@ -410,9 +418,9 @@
 					} else this.failedLive = null;
 				}
 				this.data = data;
-				this.render();
+				if (!document.hidden) this.render();
 			} catch {
-				this.status('Connexion au programme interrompue. Nouvelle tentative automatique.');
+				if (!this.disposed && this.root.isConnected) this.status('Connexion au programme interrompue. Nouvelle tentative automatique.');
 			} finally {
 				window.clearTimeout(timeout);
 				this.loading = false;
@@ -421,7 +429,7 @@
 				const minimum = (this.data?.current?.music || this.data?.current?.standby) && remaining > 0 ? .5 : 5;
 				const polling = Math.max(1, Math.min(60, Number(this.data?.poll_after) || 60));
 				const wait = boundary ? Math.max(minimum, Math.min(polling, remaining + .1)) : polling;
-				this.timer = window.setTimeout(() => this.request(), wait * 1000);
+				if (!this.disposed && this.root.isConnected && !document.hidden) this.timer = window.setTimeout(() => this.request(), wait * 1000);
 			}
 		}
 
@@ -511,7 +519,8 @@
 		}
 
 		async join() {
-			automaticPlayerClaimed = true;
+			if (this.disposed || !this.root.isConnected) return;
+			joinedPlayers.add(this);
 			this.joined = true;
 			this.controls();
 			if (this.failedToken && this.failedToken === this.token) this.destroy();
@@ -526,6 +535,7 @@
 		}
 
 		async load(current, token) {
+			if (this.disposed || document.hidden || !this.root.isConnected) return;
 			const platform = current.resource?.platform;
 			const id = current.resource?.id;
 			if (!(platform === 'youtube' && /^[\w-]{11}$/.test(id)) && !(platform === 'twitch' && (current.live ? /^[a-z0-9_]{2,25}$/i.test(id) : /^v\d{1,20}$/.test(id)))) return;
@@ -546,7 +556,7 @@
 			this.screen.dataset.platform = platform;
 			try {
 				await sdk(platform);
-				if (generation !== this.generation || token !== this.token || !this.root.isConnected) return;
+				if (generation !== this.generation || token !== this.token || this.disposed || document.hidden || !this.root.isConnected) return;
 				const mount = document.createElement('div');
 				mount.id = `bsc-tv-official-player-${++playerNumber}`;
 				this.mount.replaceChildren(mount);
@@ -702,11 +712,15 @@
 			this.controls();
 		}
 		dispose() {
+			if (this.disposed) return;
+			this.disposed = true;
+			joinedPlayers.delete(this);
+			this.controller?.abort();
 			window.clearTimeout(this.timer);
 			window.clearInterval(this.pulse);
 			document.removeEventListener('visibilitychange', this.visibility);
 			document.removeEventListener('fullscreenchange', this.fullscreen);
-			this.observer.disconnect();
+			this.observer?.disconnect();
 			this.destroy();
 		}
 	}

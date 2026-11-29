@@ -46,6 +46,7 @@
 			if (this.more) this.more.disabled = true;
 			this.lastRequest = performance.now();
 			this.controller = new AbortController();
+			const timeout = window.setTimeout(() => this.controller.abort(), 12000);
 			this.content.setAttribute('aria-busy', 'true');
 			let next = 60;
 			try {
@@ -72,6 +73,7 @@
 			} catch (error) {
 				if (!this.disposed && error.name !== 'AbortError') this.status.textContent = 'Actualisation indisponible. Le programme affiché est conservé.';
 			} finally {
+				window.clearTimeout(timeout);
 				this.busy = false;
 				if (this.more) this.more.disabled = false;
 				this.content.setAttribute('aria-busy', 'false');

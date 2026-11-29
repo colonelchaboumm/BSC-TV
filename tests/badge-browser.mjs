@@ -36,7 +36,7 @@ function widget(url = 'https://bsc.example/wp-json/bsc-tv/v1/programme?format=ba
 const first = widget(); const second = widget(); const widgets = [first, second];
 const events = new Map();
 const document = {
-  readyState: 'complete', visibilityState: 'visible', activeElement: null,
+  readyState: 'complete', visibilityState: 'visible', activeElement: null, baseURI: 'https://bsc.example/le-live/',
   documentElement: { clientHeight: 800, clientWidth: 1024 },
   addEventListener(name, callback) { if (!events.has(name)) events.set(name, []); events.get(name).push(callback); },
   querySelectorAll(selector) {
@@ -49,8 +49,9 @@ const timers = new Map(); let timerId = 0; let clock = 0; const calls = [];
 const window = { addEventListener() {}, setTimeout(callback, delay) { timers.set(++timerId, { callback, at: clock + delay, delay }); return timerId; }, clearTimeout(id) { timers.delete(id); } };
 const result = (title, state = 'live', extra = {}) => ({ html: `<p>${title}</p>`, live: state === 'live' ? 1 : 0, highlight: { title, state, datetime: '2026-11-21T18:00:00+01:00', date: '18:00 – 19:00' }, poll_after: 10, announcement: `À l’antenne sur BSC TV : ${title}`, ...extra });
 let response = result('Programme A'); let frResponse = result('Émission française'); let offline = false;
-const context = { document, window, HTMLImageElement: class {}, setTimeout: window.setTimeout, clearTimeout: window.clearTimeout,
-  async fetch(url, options) { calls.push({ url, options }); if (offline) throw new Error('Offline'); return { ok: true, async json() { return structuredClone(url.includes('station=fr') ? frResponse : response); } }; }
+let hanging = false;
+const context = { document, window, URL, AbortController, HTMLImageElement: class {}, setTimeout: window.setTimeout, clearTimeout: window.clearTimeout,
+  async fetch(url, options) { calls.push({ url, options }); if (hanging) await new Promise((resolve, reject) => options.signal.addEventListener('abort', () => { const error = new Error('Timeout'); error.name = 'AbortError'; reject(error); }, { once: true })); if (offline) throw new Error('Offline'); return { ok: true, async json() { return structuredClone(url.includes('station=fr') ? frResponse : response); } }; }
 };
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
@@ -134,4 +135,15 @@ check(!frBadge.open, 'Opening the other station closes the previously displayed 
 frBadge.open = true;
 await fire('keydown', { key: 'Escape', defaultPrevented: false, target: logo, preventDefault() {} });
 check(!frBadge.open && document.activeElement === frBadge.querySelector('.bsc-tv-badge__trigger'), 'Escape closes the programme and returns focus to the channel logo');
+hanging = true; const retainedProgramme = panel.innerHTML; await advance(60000);
+const pendingSignal = calls.at(-1).options.signal;
+check(!pendingSignal.aborted && panel.innerHTML === retainedProgramme, 'A pending refresh preserves the displayed station programme');
+await advance(12000);
+check(pendingSignal.aborted && panel.innerHTML === retainedProgramme, 'A blocked station request is aborted after twelve seconds');
+hanging = false; response = result('Programme après incident'); await advance(60000);
+check(panel.innerHTML === response.html, 'A blocked request cannot permanently stop the shared badge refresh loop');
+const invalidURLs = ['https://unrelated.example/wp-json/bsc-tv/v1/programme', 'http://[', 'https://bsc.example/wp-json/bsc-tv/v1/import-daily'];
+for (const url of invalidURLs) widgets.push(widget(url));
+const beforeInvalidURLs = calls.length; await fire('visibilitychange');
+check(calls.slice(beforeInvalidURLs).every(call => !invalidURLs.includes(call.url)), 'The programme updater rejects remote, malformed and non-public endpoints');
 console.log(`OK ${checks} badge browser checks.`);
