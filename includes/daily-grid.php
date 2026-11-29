@@ -15,7 +15,7 @@ final class BSC_TV_Daily_Grid {
 	public static function config( $input ) {
 		$input = (array) $input;
 		$config = array( 'station' => in_array( $input['station'] ?? '', array( 'both', 'main', 'fr' ), true ) ? $input['station'] : 'both' );
-		foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now' ) as $name ) {
+		foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now', 'show_navigation' ) as $name ) {
 			$config[ $name ] = in_array( $input[ $name ] ?? 'yes', array( 'yes', '1', 1, true ), true ) ? 'yes' : 'no';
 		}
 		$config['link_mode'] = in_array( $input['link_mode'] ?? '', array( 'watch', 'source', 'none' ), true ) ? $input['link_mode'] : 'watch';
@@ -65,7 +65,7 @@ final class BSC_TV_Daily_Grid {
 		foreach ( self::config( array() ) as $name => $value ) { $args[ $name ] = array( 'type' => 'string', 'maxLength' => 2048 ); }
 		$args['station']['enum'] = array( 'both', 'main', 'fr' );
 		$args['link_mode']['enum'] = array( 'watch', 'source', 'none' );
-		foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now' ) as $name ) { $args[ $name ]['enum'] = array( 'yes', 'no', '1', '0', '' ); }
+		foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now', 'show_navigation' ) as $name ) { $args[ $name ]['enum'] = array( 'yes', 'no', '1', '0', '' ); }
 		register_rest_route( 'bsc-tv/v1', '/daily-grid', array( 'methods' => WP_REST_Server::READABLE, 'permission_callback' => '__return_true', 'args' => $args, 'callback' => static function ( $request ) {
 			$response = new WP_REST_Response( self::programme( self::config( $request->get_query_params() ) ) );
 			$response->header( 'Cache-Control', 'no-store, max-age=0' );
@@ -87,7 +87,13 @@ final class BSC_TV_Daily_Grid {
 		?>
 		<section class="bsc-daily-grid" data-bsc-daily-grid="<?php echo esc_url( $url ); ?>" data-grid-date="<?php echo esc_attr( $data['date'] ); ?>" data-grid-start="<?php echo esc_attr( $data['start'] ); ?>" data-grid-end="<?php echo esc_attr( $data['end'] ); ?>" data-grid-now="<?php echo esc_attr( $data['server_time'] ); ?>" data-grid-poll="<?php echo esc_attr( $data['poll_after'] ); ?>" style="--grid-now-left:<?php echo esc_attr( $position ); ?>;" aria-label="<?php echo esc_attr( $title ?: 'Programme TV du jour' ); ?>">
 			<?php if ( $title ) : ?><h2 class="bsc-daily-grid__heading"><?php echo esc_html( $title ); ?></h2><?php endif; ?>
-			<?php if ( 'yes' === $config['show_now'] ) : ?><button type="button" class="bsc-daily-grid__jump" data-grid-jump aria-controls="<?php echo esc_attr( $content_id ); ?>"><?php echo esc_html( $config['jump_label'] ?: 'Maintenant' ); ?></button><?php endif; ?>
+			<?php if ( 'yes' === $config['show_now'] || 'yes' === $config['show_navigation'] ) : ?><div class="bsc-daily-grid__toolbar">
+				<?php if ( 'yes' === $config['show_now'] ) : ?><button type="button" class="bsc-daily-grid__jump" data-grid-jump aria-controls="<?php echo esc_attr( $content_id ); ?>"><?php echo esc_html( $config['jump_label'] ?: 'Maintenant' ); ?></button><?php endif; ?>
+				<?php if ( 'yes' === $config['show_navigation'] ) : ?><div class="bsc-daily-grid__navigation" role="group" aria-label="Parcourir les programmes">
+					<button type="button" class="bsc-daily-grid__nav-button" data-grid-direction="previous" data-grid-prev aria-controls="<?php echo esc_attr( $content_id ); ?>" aria-label="Programmes précédents" title="Programmes précédents" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7"/></svg></button>
+					<button type="button" class="bsc-daily-grid__nav-button" data-grid-direction="next" data-grid-next aria-controls="<?php echo esc_attr( $content_id ); ?>" aria-label="Programmes suivants" title="Programmes suivants"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 5 7 7-7 7"/></svg></button>
+				</div><?php endif; ?>
+			</div><?php endif; ?>
 			<div id="<?php echo esc_attr( $content_id ); ?>" data-grid-content><?php echo $data['html']; // Escaped by daily-grid-view.php. ?></div>
 			<p class="bsc-daily-grid__status" data-grid-status role="status"></p>
 		</section>

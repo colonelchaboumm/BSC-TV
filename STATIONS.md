@@ -25,6 +25,20 @@ Depuis **1.29.0**, le catalogue recherche les sources françaises derrière les 
 
 Chaque antenne conserve ses choix aléatoires, délais de rediffusion, historique, directs prioritaires et modifications manuelles. Un direct français interrompt la grille française et conserve la priorité jusqu’à sa fin confirmée. La reprise rejoint l’heure initialement prévue de cette grille, sans décaler l’autre antenne.
 
+## Durée des émissions françaises
+
+Depuis **1.31.0**, **2 · Le live Français → Formats courts et Shorts dans la rotation** mélange les vidéos courtes et longues par défaut. Ce choix met le minimum à zéro et retire la préférence pour les émissions longues, y compris pour les anciennes valeurs enregistrées. Les Shorts sont donc autorisés automatiquement. [Import complet et réglages](IMPORT_HISTORY.md).
+
+Choisir **Appliquer le minimum et la préférence de durée** pour réactiver un filtrage volontaire, par exemple les cinq minutes proposées en 1.30.1. Chaque antenne peut régler sa durée de 0 à 120 minutes. Dans ce mode filtré, ni la limite de programmes consécutifs d’une source ni le délai de rediffusion ne lèvent le minimum. Les vidéos courtes restent importées et accessibles pour les choix manuels. Les vrais directs, clips musicaux et programmes en cours sont conservés.
+
+Un changement vers la rotation mixte renouvelle la partie automatique de la grille en conservant le programme courant et les horaires manuels. Pendant un direct ou son attente, cette recomposition attend sa fin pour préserver la reprise initiale. En mode filtré, les anciennes réservations automatiques trop courtes sont retirées et les espaces sont remplis par des émissions éligibles. Une fenêtre inférieure au minimum avant un horaire fixe ne déclenche pas une nouvelle émission qui serait aussitôt coupée.
+
+Le diagnostic de diversité compte les replays utilisables pour la rotation et explique les sources qui ne proposent que des vidéos trop courtes. S’il n’existe aucune émission éligible, le plugin le signale : il ne réactive pas les Shorts pour remplir la grille. Ajoutez des émissions longues, ajustez les sources ou modifiez le minimum.
+
+En mode d’import limité facultatif, l’enrichissement cherche jusqu’à douze mois d’archives tant qu’il n’a pas huit références complètes distinctes pour une source. Le mode d’import complet par défaut parcourt tout l’historique YouTube disponible, Shorts compris, avec reprise sur plusieurs jours. Aucun événement WP-Cron supplémentaire n’est ajouté. Les réglages et validations des clips musicaux restent indépendants.
+
+Validation 1.30.1 : 30 suites, 1 447 contrôles réussis et syntaxe de 75 fichiers vérifiée. Les régressions de durée couvrent les catalogues de Shorts, les délais de rediffusion, les choix manuels, la réparation des grilles après live, les réservations futures, le formulaire WordPress et l’enrichissement paginé des archives. Les tests utilisent une base WordPress jetable et des plateformes simulées.
+
 ## Hip-hop et rap français des années 90
 
 La bibliothèque de la chaîne 2 démarre vide : les clips et validations existants restent sur la chaîne 1. Les quatre tranches de la chaîne 2 sont personnalisables :

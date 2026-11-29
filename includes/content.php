@@ -93,7 +93,7 @@ final class BSC_TV_Content {
 		$path = trim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' );
 		if ( 'youtu.be' === strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) ) ) {
 			$id = $path;
-		} elseif ( preg_match( '~^(?:live|embed)/([\w-]{11})$~', $path, $match ) ) {
+		} elseif ( preg_match( '~^(?:live|embed|shorts)/([\w-]{11})$~', $path, $match ) ) {
 			$id = $match[1];
 		} else {
 			parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );

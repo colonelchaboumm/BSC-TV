@@ -3,7 +3,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Repair gaps without moving any surviving programme's original wall-clock times. */
 final class BSC_TV_Player_Recovery {
-	public static function repair( $state, $pool, $now ) {
+	public static function repair( $state, $pool, $now, $settings = array() ) {
 		$old_vod = $state['vod'] ?? null;
 		if ( $old_vod && $old_vod['end'] > $now && isset( $pool[ $old_vod['key'] ] ) && empty( $pool[ $old_vod['key'] ]['music'] ) ) {
 			$media = $pool[ $old_vod['key'] ];
@@ -13,9 +13,12 @@ final class BSC_TV_Player_Recovery {
 				if ( $state['vod']['end'] <= $now ) { $state['vod'] = null; }
 			}
 		}
+		$vod = $state['vod'] ?? null;
+		if ( $vod && $vod['start'] > $now && isset( $pool[ $vod['key'] ] ) && ! BSC_TV_Player::slot_allowed( $vod, $pool[ $vod['key'] ], $settings, $state['manual'] ?? array() ) ) { $state['vod'] = null; }
 		$rows = array(); $previous_music = ! empty( $state['vod']['music'] ) && ( $state['vod']['end'] ?? 0 ) > $now;
 		foreach ( $state['plan'] ?? array() as $row ) {
 			if ( ! isset( $pool[ $row['key'] ] ) || empty( $row['id'] ) || $row['end'] <= $row['start'] ) { continue; }
+			if ( $row['end'] > $now && ! BSC_TV_Player::slot_allowed( $row, $pool[ $row['key'] ], $settings, $state['manual'] ?? array() ) ) { continue; }
 			$music = ! empty( $row['music'] ) || ! empty( $pool[ $row['key'] ]['music'] );
 			if ( ! $music ) {
 				$media = $pool[ $row['key'] ];
@@ -44,7 +47,7 @@ final class BSC_TV_Player_Recovery {
 		$vod = $state['vod'] ?? null;
 		if ( $vod && isset( $pool[ $vod['key'] ] ) && $vod['start'] <= $now && $vod['end'] > $now && ( ! $prefer_programme || empty( $vod['music'] ) ) ) { return $state; }
 		$anchors = array_filter( $pool, static function ( $media ) { return empty( $media['music'] ) && $media['duration'] > 0; } );
-		$programmes = array_filter( $anchors, static function ( $media ) use ( $now ) { return $media['published_at'] <= $now; } );
+		$programmes = array_filter( $anchors, static function ( $media ) use ( $now, $settings, $state ) { return $media['published_at'] <= $now && ( BSC_TV_Player::automatic_programme( $media, $settings ) || in_array( $media['show_id'], $state['manual'] ?? array(), true ) ); } );
 		if ( ! $programmes ) {
 			if ( 'no_programme' !== ( $state['recovery_notice']['reason'] ?? '' ) ) { $state['recovery_notice'] = array( 'at' => $now, 'reason' => 'no_programme' ); }
 			return $state;
@@ -68,7 +71,7 @@ final class BSC_TV_Player_Recovery {
 		}
 		$waiting = BSC_TV_Player_Live::upcoming( $state, $settings, $now );
 		if ( $waiting && $waiting['start'] > $now ) { $until = min( $until, $waiting['start'] ); }
-		if ( $until - $now < 30 ) { return $state; }
+		if ( $until - $now < max( 30, BSC_TV_Player::minimum_programme_seconds( $settings ) ) ) { return $state; }
 		$selection = $settings; $selection['repeat_hours'] = 0; $selection['music']['enabled'] = false;
 		$media = BSC_TV_Player::select( $programmes, $state, $selection, $now );
 		if ( ! $media ) { return $state; }

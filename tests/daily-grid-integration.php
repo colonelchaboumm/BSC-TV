@@ -161,6 +161,9 @@ grid_check( $before[0]['current'] === $after[0]['current'] && $before[0]['next']
 grid_check( 'main' === BSC_TV_Stations::current(), 'Combined rendering restores the enclosing antenna context' );
 $html = BSC_TV_Daily_Grid::render();
 $html_dom = grid_dom( $html );
+grid_check( 'yes' === $default['show_navigation'] && 2 === $html_dom->query( '//button[@data-grid-direction and @aria-label and @aria-controls]' )->length && 2 === $html_dom->query( '//button[@data-grid-direction]/svg[@aria-hidden="true"]' )->length, 'Horizontal navigation has two labelled buttons with inline SVG icons, enabled by default' );
+$without_navigation = BSC_TV_Daily_Grid::render( array( 'show_navigation' => '' ) );
+grid_check( false === strpos( $without_navigation, 'data-grid-direction=' ) && false !== strpos( $without_navigation, 'bsc-daily-grid__scroll' ), 'Hiding arrow controls preserves the native horizontal scroll area' );
 grid_check( false !== strpos( $html, 'data-bsc-daily-grid=' ) && wp_script_is( 'bsc-tv-daily-grid', 'enqueued' ) && wp_style_is( 'bsc-tv-daily-grid', 'enqueued' ) && ! wp_script_is( 'bsc-tv-player', 'enqueued' ) && false === strpos( $html, '<iframe' ), 'The grid loads independent lightweight assets without a video player or SDK' );
 grid_check( 1 === $html_dom->query( '//button[@data-grid-jump and @type="button"]' )->length && 1 === $html_dom->query( '//*[@data-grid-status and @role="status"]' )->length && 1 === $html_dom->query( '//*[@tabindex="0" and ' . grid_class( 'bsc-daily-grid__scroll' ) . ']' )->length, 'The timetable exposes a keyboard scroll region, real jump button and polite status output' );
 $content_id = $html_dom->query( '//button[@data-grid-jump]' )->item( 0 )->getAttribute( 'aria-controls' );
@@ -181,13 +184,18 @@ $widget = Elementor\Plugin::instance()->widgets_manager->get_widget_types( 'bsc-
 grid_check( $widget && array( 'bsc-tv-daily-grid' ) === $widget->get_script_depends() && array( 'bsc-tv-daily-grid' ) === $widget->get_style_depends(), 'Elementor registers the new daily grid with its independent dependencies' );
 $controls = $widget->get_stack( false );
 $controls = $controls['controls'] + ( $controls['style_controls'] ?? array() );
+grid_check( isset( $controls['show_navigation'], $controls['grid_nav_normal_color'], $controls['grid_nav_hover_background'], $controls['grid_nav_size'] ) && ( ! empty( $controls['grid_hour_width']['is_responsive'] ) || isset( $controls['grid_hour_width_mobile'] ) ), 'Elementor offers navigation visibility, icon styles and responsive hourly width controls' );
 grid_check( isset( $controls['station'], $controls['world_logo'], $controls['fr_logo'], $controls['world_watch_url'], $controls['fr_watch_url'], $controls['show_creators'], $controls['grid_color_current'], $controls['grid_title_typography_font_size'], $controls['grid_jump_hover_background'] ) && 'both' === $controls['station']['default'], 'Content, antenna branding, typography and button-state controls are available in the real Elementor stack' );
 $settings = array( 'station' => 'fr', 'title' => 'Grille Elementor de France', 'grid_color_current' => '#345678', 'grid_hour_width' => array( 'size' => 175, 'unit' => 'px' ), 'grid_hour_width_mobile' => array( 'size' => 95, 'unit' => 'px' ), 'grid_logo_size' => array( 'size' => 72, 'unit' => 'px' ), 'grid_jump_normal_background' => '#123456', 'grid_jump_hover_background' => '#abcdef', 'grid_border_border' => 'solid', 'grid_border_color' => '#234567', 'grid_times_typography_typography' => 'custom', 'grid_times_typography_font_weight' => '600' );
+$settings['grid_nav_normal_color'] = '#12abcd';
+$settings['grid_nav_hover_background'] = '#ab12cd';
+$settings['grid_nav_size'] = array( 'size' => 52, 'unit' => 'px' );
 $element = array( 'id' => 'g100001', 'elType' => 'widget', 'widgetType' => 'bsc-tv-daily-grid', 'settings' => $settings, 'elements' => array() );
 $page = grid_post( 'page', 'Daily grid Elementor fixture', array() );
 update_post_meta( $page, '_elementor_edit_mode', 'builder' );
 update_post_meta( $page, '_elementor_data', wp_slash( wp_json_encode( array( $element ) ) ) );
 $css = ( new Elementor\Core\Files\CSS\Post( $page ) )->get_content();
+grid_check( false !== strpos( $css, '--grid-nav-color:#12abcd;' ) && false !== strpos( $css, '--grid-nav-hover-background:#ab12cd;' ) && false !== strpos( $css, '--bsc-player-control-size:52px;' ), 'Saved Elementor arrow colors and button size generate actual CSS' );
 grid_check( false !== strpos( $css, '--grid-current:#345678;' ) && false !== strpos( $css, '--grid-hour-width:175px;' ) && false !== strpos( $css, '--grid-logo-size:72px;' ) && preg_match( '/@media[^{}]+max-width:[^{}]+\{[^@]*--grid-hour-width:95px;/s', $css ), 'Saved Elementor colors and independent mobile timeline dimensions generate real CSS' );
 grid_check( false !== strpos( $css, '--grid-jump-background:#123456;' ) && false !== strpos( $css, '--grid-jump-hover-background:#abcdef;' ) && false !== strpos( $css, 'border-color:#234567;' ) && false !== strpos( $css, 'font-weight:600;' ), 'Saved button states, widget contours and timetable typography generate real CSS' );
 $instance = Elementor\Plugin::instance()->elements_manager->create_element_instance( $element );

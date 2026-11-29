@@ -14,6 +14,7 @@ final class BSC_TV_Player_Admin {
 		add_action( 'admin_post_bsc_tv_player_schedule', array( __CLASS__, 'schedule' ) );
 		add_action( 'admin_post_bsc_tv_player_import', array( __CLASS__, 'import_replays' ) );
 		add_action( 'admin_post_bsc_tv_player_import_key', array( __CLASS__, 'renew_import_key' ) );
+		add_action( 'admin_post_bsc_tv_player_import_scope', array( __CLASS__, 'save_import_scope' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'notice' ) );
 	}
@@ -116,7 +117,9 @@ final class BSC_TV_Player_Admin {
 		$settings = array( 'enabled' => ! empty( $input['enabled'] ), 'live_priority' => ! empty( $input['live_priority'] ), 'recent' => in_array( $input['recent'] ?? '', array( 'strong', 'balanced', 'rotation' ), true ) ? $input['recent'] : 'strong', 'repeat_hours' => max( 0, min( 168, (float) ( $input['repeat_hours'] ?? 6 ) ) ), 'tolerance' => max( 3, min( 30, (int) ( $input['tolerance'] ?? 8 ) ) ) );
 		$settings['max_channel_streak'] = max( 0, min( 10, (int) ( $input['max_channel_streak'] ?? 3 ) ) );
 		$settings['enrich_archives'] = ! empty( $input['enrich_archives'] );
+		$settings['short_programmes'] = in_array( $input['short_programmes'] ?? '', array( 'mixed', 'filtered' ), true ) ? $input['short_programmes'] : $previous['short_programmes'];
 		$settings['prefer_full_programmes'] = ! empty( $input['prefer_full_programmes'] );
+		$settings['minimum_programme_minutes'] = isset( $input['minimum_programme_minutes'] ) && is_scalar( $input['minimum_programme_minutes'] ) ? max( 0, min( 120, (int) $input['minimum_programme_minutes'] ) ) : $previous['minimum_programme_minutes'];
 		$settings['live_lead'] = max( 0, min( 30, (int) ( $input['live_lead'] ?? 2 ) ) );
 		$settings['live_wait'] = BSC_TV_Player_Live_Music::WAIT_MINUTES;
 		$settings['watch_url'] = is_scalar( $input['watch_url'] ?? null ) ? BSC_TV_Content::url( $input['watch_url'] ) : $previous['watch_url'];
@@ -148,7 +151,12 @@ final class BSC_TV_Player_Admin {
 	}
 	private static function diversity( $pool, $state, $settings ) {
 		$counts = array(); $planned = array(); $music_slots = 0;
-		foreach ( $pool as $media ) { if ( empty( $media['music'] ) ) { $counts[ $media['channel_id'] ] = ( $counts[ $media['channel_id'] ] ?? 0 ) + 1; } }
+		$shorts = array();
+		foreach ( $pool as $media ) {
+			if ( ! empty( $media['music'] ) ) { continue; }
+			if ( BSC_TV_Player::automatic_programme( $media, $settings ) ) { $counts[ $media['channel_id'] ] = ( $counts[ $media['channel_id'] ] ?? 0 ) + 1; }
+			else { $shorts[ $media['channel_id'] ] = ( $shorts[ $media['channel_id'] ] ?? 0 ) + 1; }
+		}
 		$bounds = BSC_TV_Player::day_bounds( time(), wp_timezone_string(), 3 );
 		foreach ( array_merge( ! empty( $state['vod'] ) ? array( $state['vod'] ) : array(), $state['plan'] ?? array() ) as $row ) {
 			if ( $row['start'] >= $bounds[1] || ( $row['end'] ?? 0 ) <= time() ) { continue; }
@@ -159,6 +167,7 @@ final class BSC_TV_Player_Admin {
 		$channels = array_filter( $channels, static function ( $post ) { return BSC_TV_Stations::allows_channel( $post->ID, BSC_TV_Content::data( $post->ID ) ); } );
 		$music = BSC_TV_Music::diagnostic( $state );
 		echo '<section id="bsc-player-diversity"><h2>Diversité du catalogue et musique</h2><p>' . esc_html( count( $channels ) . ' chaîne(s) enregistrée(s), ' . count( array_filter( $counts ) ) . ' source(s) avec des replays utilisables. ' . $music['counts']['ready'] . ' clip(s) musical(aux) prêt(s), ' . $music_slots . ' interlude(s) prévu(s) sur les trois journées affichées.' ) . '</p>';
+		if ( BSC_TV_Player::minimum_programme_seconds( $settings ) ) { echo '<p>' . esc_html( sprintf( 'Durée minimale automatique : %d min. %d format(s) court(s) conservé(s) dans le catalogue mais exclus de la rotation.', $settings['minimum_programme_minutes'], array_sum( $shorts ) ) ) . '</p>'; }
 		echo '<p>' . esc_html( $settings['music']['flexible'] ? 'Les clips peuvent être insérés dans les programmes automatiques en respectant leurs catégories et horaires.' : 'La musique utilise uniquement les espaces libres : une grille sans pause ne peut donc pas accueillir de clip.' ) . '</p>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="bsc_tv_player_compose">'; BSC_TV_Stations::field( 'bsc_tv_player_compose' );
 		echo '<p><button class="button button-primary">Recomposer avec les chaînes et la musique</button></p><p class="description">Utilise toutes les archives disponibles, limite les séries à trois programmes d’une même chaîne quand une autre est disponible, et active l’insertion des clips déjà validés. Les tranches musicales, animations, validations et horaires fixés sont conservés.</p></form>';
@@ -170,6 +179,7 @@ final class BSC_TV_Player_Admin {
 			elseif ( ! in_array( $data['platform'] ?? '', array( 'youtube', 'twitch' ), true ) ) { $reason = 'Cette plateforme ne fournit pas de replays intégrables au lecteur.'; }
 			elseif ( ! BSC_TV_Content::channel_key( $data['platform'], $data['url'] ?? '' ) ) { $reason = 'URL ou identifiant de chaîne non reconnu.'; }
 			elseif ( isset( $config['replays'] ) && ! $config['replays'] ) { $reason = 'Replays désactivés pour cette chaîne.'; }
+			elseif ( empty( $counts[ $post->ID ] ) && ! empty( $shorts[ $post->ID ] ) ) { $reason = sprintf( '%d format(s) court(s) exclus : durée inférieure au minimum automatique de %d minutes. Ajoutez des émissions plus longues ou programmez un format court manuellement.', $shorts[ $post->ID ], $settings['minimum_programme_minutes'] ); }
 			elseif ( empty( $counts[ $post->ID ] ) ) {
 				$missing = 'youtube' === $data['platform'] ? empty( $api['youtube_key'] ) : empty( $api['twitch_id'] ) || empty( $api['twitch_secret'] );
 				$reason = $missing ? 'Identifiants API de la plateforme manquants.' : ( $report['error'] ?? '' );
@@ -209,6 +219,15 @@ final class BSC_TV_Player_Admin {
 		self::redirect( 'bsc-player-import' );
 	}
 
+	public static function save_import_scope() {
+		self::authorize( 'bsc_tv_player_import_scope' );
+		$value = wp_unslash( $_POST['import_scope'] ?? '' );
+		if ( ! in_array( $value, array( 'all', 'recent' ), true ) ) { wp_die( 'Période d’import inconnue.' ); }
+		update_option( BSC_TV_Player_Import::SCOPE, $value, false );
+		self::message( 'Période d’import enregistrée. Le prochain passage quotidien Infomaniak appliquera ce choix ; les progressions historiques sont conservées.' );
+		self::redirect( 'bsc-player-import' );
+	}
+
 	private static function imports() {
 		if ( 'fr' === BSC_TV_Stations::current() ) { echo '<section id="bsc-player-import"><h2>Import Infomaniak commun aux deux chaînes</h2><p>Les sources sont collectées une seule fois par jour. Les deux grilles sont ensuite actualisées séparément. Aucun second import ni tâche serveur supplémentaire à créer.</p><a href="' . esc_url( BSC_TV_Stations::url( 'live', 'main' ) . '#bsc-player-import' ) . '">Voir les tâches et bilans communs</a></section>'; return; }
 		$state = (array) get_option( BSC_TV_Player_Import::STATE, array() );
@@ -227,6 +246,10 @@ final class BSC_TV_Player_Admin {
 		?>
 		<div id="bsc-player-import">
 			<h2>Import quotidien · Infomaniak</h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="bsc_tv_player_import_scope"><?php BSC_TV_Stations::field( 'bsc_tv_player_import_scope' ); ?>
+				<p><label for="bsc-tv-import-scope">Vidéos YouTube à récupérer</label><br><select id="bsc-tv-import-scope" name="import_scope"><option value="all" <?php selected( BSC_TV_Player_Import::scope(), 'all' ); ?>>Tout l’historique public · vidéos et Shorts</option><option value="recent" <?php selected( BSC_TV_Player_Import::scope(), 'recent' ); ?>>Deux derniers mois, enrichissement optionnel jusqu’à douze mois</option></select></p>
+				<p class="description">Le mode complet parcourt toutes les publications disponibles des chaînes suivies, sans filtrer les titres par mot-clé. Il reprend les anciennes pages aux prochains passages quotidiens et vérifie les nouveautés en parallèle. Les exclusions éditoriales et restrictions du lecteur restent appliquées.</p><button class="button" type="submit">Enregistrer la période d’import</button>
+			</form>
 			<p>La tâche quotidienne recherche les émissions annoncées pour les 45 prochains jours, récupère les replays et actualise musique et grille. Un passage maximum par jour ; une progression incomplète reprend le lendemain. Les contrôles des vrais directs utilisent une tâche séparée, sans relancer la collecte.</p>
 			<p>Dans le Manager Infomaniak : site → Outils avancés → Planificateur de tâches. Créez une tâche avec ce lien, <strong>une fois par jour</strong>, par exemple à 03:00 dans le fuseau du site. Le plugin refuse un deuxième import le même jour.</p>
 			<p><label for="bsc-player-import-url">Lien confidentiel à copier dans Infomaniak</label><br><input id="bsc-player-import-url" class="large-text code" type="text" readonly value="<?php echo esc_attr( $url ); ?>" autocomplete="off" spellcheck="false"></p>
@@ -240,10 +263,11 @@ final class BSC_TV_Player_Admin {
 			<p><?php echo esc_html( sprintf( '%d chaîne(s) compatible(s), avec un accès API et les replays autorisés.', count( $channels ) ) ); ?> <?php if ( ! $channels ) : ?>Vérifiez la clé YouTube, le Client ID et le secret Twitch, ainsi que la publication des chaînes.<?php endif; ?></p>
 			<?php if ( $daily ) : ?><p><strong><?php echo esc_html( $labels[ $daily['status'] ] ?? $daily['status'] ); ?></strong> · <?php echo esc_html( wp_date( 'd/m/Y H:i', $daily['started_at'] ) ); ?>. <?php echo esc_html( sprintf( '%d lot(s) traité(s), %d chaîne(s) restante(s).', $daily['pages'] ?? 0, $daily['remaining'] ?? 0 ) ); ?></p><?php else : ?><p>Aucun passage Infomaniak enregistré. Le lecteur utilisera les replays déjà disponibles en attendant le premier import.</p><?php endif; ?>
 			<?php if ( $state ) : ?><p><?php echo esc_html( sprintf( '%d émission(s) ajoutée(s), %d actualisée(s), %d inchangée(s), %d ignorée(s) ; %d chaîne(s) en erreur.', $state['created'] ?? 0, $state['updated'] ?? 0, $state['unchanged'] ?? 0, $state['skipped'] ?? 0, $state['errors'] ?? 0 ) ); ?></p><?php endif; ?>
+			<?php if ( 'all' === ( $state['mode'] ?? '' ) ) : ?><p><?php echo esc_html( sprintf( '%d entrée(s) parcourue(s), %d format(s) de trois minutes ou moins traité(s), %d entrée(s) non importable(s). %d chaîne(s) à reprendre au prochain jour.', $state['scanned'] ?? 0, $state['short_formats'] ?? 0, $state['filtered'] ?? 0, count( $state['deferred'] ?? array() ) ) ); ?></p><?php endif; ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="bsc_tv_player_import_key"><?php wp_nonce_field( 'bsc_tv_player_import_key' ); ?><button class="button" type="submit">Renouveler le lien confidentiel</button></form>
 			<?php if ( $channels ) : ?><details><summary>Résultats par chaîne</summary>
 				<?php foreach ( $channels as $channel ) : $report = (array) get_post_meta( $channel['id'], BSC_TV_Player_Import::REPORT, true ); ?>
-					<p><strong><?php echo esc_html( get_the_title( $channel['id'] ) ); ?></strong> : <?php echo esc_html( ! $report ? 'En attente du passage quotidien.' : sprintf( '%d ajoutée(s), %d actualisée(s), %d inchangée(s), %d ignorée(s).', $report['created'] ?? 0, $report['updated'] ?? 0, $report['unchanged'] ?? 0, $report['skipped'] ?? 0 ) ); ?> <?php echo esc_html( $report['error'] ?? '' ); ?></p>
+					<p><strong><?php echo esc_html( get_the_title( $channel['id'] ) ); ?></strong> : <?php echo esc_html( ! $report ? 'En attente du passage quotidien.' : sprintf( '%d ajoutée(s), %d actualisée(s), %d inchangée(s), %d ignorée(s).', $report['created'] ?? 0, $report['updated'] ?? 0, $report['unchanged'] ?? 0, $report['skipped'] ?? 0 ) ); ?> <?php if ( 'youtube' === $channel['api'] && 'all' === BSC_TV_Player_Import::scope() ) : $history = BSC_TV_Player_History::checkpoint( $channel ); echo esc_html( sprintf( ' Historique : %s · %d page(s) parcourue(s).', ! empty( $history['complete'] ) ? 'terminé' : 'à poursuivre', $history['pages'] ?? 0 ) ); endif; ?> <?php echo esc_html( $report['error'] ?? '' ); ?></p>
 				<?php endforeach; ?>
 			</details><?php endif; ?>
 		</div>
@@ -393,6 +417,9 @@ final class BSC_TV_Player_Admin {
 				<?php self::field( 'tolerance', 'Tolérance de synchronisation (secondes)', $settings['tolerance'], 'number', 'min="3" max="30"' ); ?>
 				<?php self::field( 'max_channel_streak', 'Maximum de programmes consécutifs de la même chaîne (0 : sans limite)', $settings['max_channel_streak'], 'number', 'min="0" max="10"' ); ?>
 				<p><label><input type="checkbox" name="bsc_player[prefer_full_programmes]" value="1" <?php checked( $settings['prefer_full_programmes'] ?? true ); ?>> Privilégier les émissions de cinq minutes ou plus dans la programmation automatique.</label></p>
+				<p><label for="bsc-tv-short-programmes">Formats courts et Shorts dans la rotation</label><br><select id="bsc-tv-short-programmes" name="bsc_player[short_programmes]"><option value="mixed" <?php selected( $settings['short_programmes'], 'mixed' ); ?>>Mélanger les formats courts et les émissions longues</option><option value="filtered" <?php selected( $settings['short_programmes'], 'filtered' ); ?>>Appliquer le minimum et la préférence de durée</option></select></p>
+				<?php self::field( 'minimum_programme_minutes', 'Durée minimale des émissions automatiques (minutes)', $settings['minimum_programme_minutes'], 'number', 'min="0" max="120" step="1"' ); ?>
+				<p class="description">France mélange les formats courts et longs par défaut, y compris les Shorts. Le mode « Mélanger » désactive la préférence de durée et le minimum automatique. Pour appliquer ces deux réglages, choisissez « Appliquer le minimum et la préférence de durée ». L’import du catalogue reste indépendant de la rotation TV ; le programme en cours et les horaires fixes sont conservés.</p>
 				<p class="description">Les formats courts restent disponibles lorsque les émissions longues ne le sont pas, pour varier les chaînes ou lorsqu’ils sont choisis manuellement. Le maximum de programmes consécutifs reste prioritaire ; à zéro, vous autorisez les séries sans limite. Ce réglage est indépendant sur World et France.</p>
 				<p><label><input type="checkbox" name="bsc_player[enrich_archives]" value="1" <?php checked( $settings['enrich_archives'] ); ?>> Enrichir les chaînes peu fournies : jusqu’à 12 mois d’archives pour atteindre environ huit replays utilisables par chaîne.</label></p>
 				<?php submit_button( 'Enregistrer le lecteur 24/7' ); ?>

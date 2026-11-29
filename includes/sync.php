@@ -667,24 +667,27 @@ final class BSC_TV_Sync {
 		if ( $cursor ) { $params['pageToken'] = rawurlencode( $cursor ); }
 		$result = self::yt_request( 'playlistItems', $key, $params );
 		if ( is_wp_error( $result ) ) { return $result; }
+		if ( ! is_string( $result['nextPageToken'] ?? '' ) ) { return new WP_Error( 'replay_cursor', 'Pagination YouTube incomplète.' ); }
 		$ids = array();
-		$recent = false;
+		$recent = false; $newest = 0;
 		foreach ( $result['items'] as $item ) {
 			$id = $item['contentDetails']['videoId'] ?? '';
 			if ( preg_match( '/^[\w-]{11}$/D', $id ) ) { $ids[] = $id; }
 			$date = BSC_TV_Content::parse_date( $item['contentDetails']['videoPublishedAt'] ?? '', false );
+			$newest = max( $newest, $date );
 			$recent = $recent || ! $date || $date >= $since;
 		}
 		list( $videos, $failed ) = self::yt_details( $key, $ids );
 		if ( $failed ) { return new WP_Error( 'replay_details', reset( $failed ) ); }
 		$events = array();
 		foreach ( $videos as $event ) {
+			$newest = max( $newest, $event['published_at'] );
 			$recent = $recent || $event['published_at'] >= $since;
 			if ( $event['channel_id'] !== $channel_id || empty( $event['playable'] ) || $event['duration'] > DAY_IN_SECONDS || $event['published_at'] < $since || $event['published_at'] > $until || ! self::matches( $channel, $event['title'] ) ) { continue; }
 			$event['start'] = $event['start'] ?: $event['published_at'];
 			$events[] = $event;
 		}
-		return array( 'events' => $events, 'cursor' => $result['items'] && $recent ? ( $result['nextPageToken'] ?? '' ) : '' );
+		return array( 'events' => $events, 'cursor' => ( 0 === $since || ( $result['items'] && $recent ) ) ? ( $result['nextPageToken'] ?? '' ) : '', 'scanned' => count( $result['items'] ), 'newest' => $newest, 'filtered' => max( 0, count( $result['items'] ) - count( $events ) ) );
 	}
 
 	private static function twitch_replay_page( $channel, $settings, $since, $until, $cursor ) {
