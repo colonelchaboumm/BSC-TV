@@ -44,6 +44,7 @@ let timerId = 0;
 let clock = 0;
 let response = { html: '<p>Programme du jour</p>', poll_after: 10 };
 let failed = false;
+let hanging = false;
 let fixtureDate = '2026-11-21';
 const window = {
   IntersectionObserver: Observer,
@@ -55,6 +56,7 @@ const context = {
   window, document, URL, AbortController, performance: { now: () => clock },
   async fetch(url, options) {
     calls.push({ url, options });
+    if (hanging) await new Promise((resolve, reject) => options.signal.addEventListener('abort', () => { const error = new Error('Timed out'); error.name = 'AbortError'; reject(error); }, { once: true }));
     if (failed) throw new Error('Offline');
     const query = new URL(url).searchParams;
     const page = query.get('date') && query.get('date') !== fixtureDate ? 1 : Number(query.get('page'));
@@ -170,4 +172,12 @@ init([{ querySelectorAll: () => [fallback] }]);
 await flush();
 check(fallback.nodes['[data-day-content]'].innerHTML === response.html, 'Browsers without IntersectionObserver still refresh the list');
 check(calls.every(call => new URL(call.url).origin === 'https://bsc.example'), 'The widget never calls a video platform or remote scheduler');
+hanging = true;
+const stalled = root(); init([{ querySelectorAll: () => [stalled] }]); await flush();
+const stalledSignal = calls.at(-1).options.signal;
+check(stalled.nodes['[data-day-more]'].disabled, 'A pending day request prevents duplicate expansions');
+await advance(12000);
+check(stalledSignal.aborted && !stalled.nodes['[data-day-more]'].disabled && stalled.nodes['[data-day-content]'].innerHTML === 'Initial programme', 'A stalled day request times out and restores its load-more button without losing rows');
+hanging = false; await advance(60000);
+check(stalled.nodes['[data-day-content]'].innerHTML === response.html, 'The daily programme automatically recovers after a timed-out request');
 console.log(`OK ${checks} daily-list browser checks.`);

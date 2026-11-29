@@ -66,6 +66,8 @@ L’état de reprise est privé à chaque administrateur, dans un transient `bsc
 
 La limite de bibliothèque reste de 500 clips. Un import traite au plus 50 pages, soit 2 500 éléments, et annonce explicitement un arrêt partiel si une limite est atteinte. La progression indique séparément les créations, catégories ajoutées, doublons et indisponibilités.
 
+Depuis **1.29.0**, réimporter une playlist après une panne de métadonnées complète aussi les références déjà présentes : durée, image, chaîne source et disponibilité sont actualisées. Une durée restée nulle ne bloque donc plus indéfiniment le clip après un nouvel import réussi. Les titres et artistes éditoriaux, catégories, activations et validations sont conservés ; cette récupération ne valide pas automatiquement la musique.
+
 ## Paramètres ajoutés
 
 | Réglage | Défaut / comportement |

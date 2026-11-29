@@ -72,15 +72,19 @@ final class BSC_TV_Player_Import {
 		if ( empty( $data['image'] ) ) { $data['image'] = $event['image']; }
 		if ( empty( $data['channel_id'] ) ) { $data['channel_id'] = $channel['id']; }
 		$values = array( 'ID' => $post ? $post->ID : 0, 'post_type' => BSC_TV_Content::SHOW, 'post_status' => BSC_TV_Content::ARCHIVED, 'post_title' => wp_slash( $post ? $post->post_title : $event['title'] ), 'meta_input' => array( BSC_TV_Content::DATA => wp_slash( $data ), BSC_TV_Player::APPROVED => 1, self::ORIGIN => $key ) );
-		$id = $post ? wp_update_post( $values, true ) : wp_insert_post( $values, true );
+		$post_changed = ! $post || BSC_TV_Content::ARCHIVED !== $post->post_status || $data !== $existing || ! get_post_meta( $post->ID, BSC_TV_Player::APPROVED, true ) || $key !== get_post_meta( $post->ID, self::ORIGIN, true );
+		$id = $post_changed ? ( $post ? wp_update_post( $values, true ) : wp_insert_post( $values, true ) ) : $post->ID;
 		if ( is_wp_error( $id ) ) { return $id; }
 		$video_key = 'youtube' === $resource['platform'] ? $resource['id'] : $key;
 		$state = BSC_TV_Sync::state( $id, $video_key );
-		$state['video'] = $event;
-		$state['live_at'] = $now;
-		update_post_meta( $id, BSC_TV_Content::STATE, wp_slash( $state ) );
+		$video_changed = ( $state['video'] ?? null ) !== $event;
+		if ( $video_changed ) {
+			$state['video'] = $event;
+			$state['live_at'] = $now;
+			update_post_meta( $id, BSC_TV_Content::STATE, wp_slash( $state ) );
+		}
 		$index[ $key ] = array( get_post( $id ) );
-		return $post ? 'updated' : 'created';
+		return $post ? ( $post_changed || $video_changed ? 'updated' : 'unchanged' ) : 'created';
 	}
 
 	/** One internal page; only the authenticated daily worker may call this from the application. */
@@ -94,22 +98,23 @@ final class BSC_TV_Player_Import {
 			wp_cache_delete( self::STATE, 'options' );
 			wp_cache_delete( 'notoptions', 'options' );
 			$state = (array) get_option( self::STATE, array() );
+			$state += array( 'unchanged' => 0 );
 			$channels = self::channels();
 			$now = time();
 			if ( empty( $state['pending'] ) ) {
-				$state = array( 'since' => self::since( $now ), 'until' => $now, 'checked_at' => $now, 'pending' => array(), 'created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => 0, 'total' => count( $channels ) );
+				$state = array( 'since' => self::since( $now ), 'until' => $now, 'checked_at' => $now, 'pending' => array(), 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'errors' => 0, 'total' => count( $channels ) );
 				$counts = array_count_values( array_column( array_filter( BSC_TV_Player::media(), static function ( $media ) { return empty( $media['music'] ); } ), 'channel_id' ) );
 				$enrich_archives = BSC_TV_Player::settings()['enrich_archives'];
 				uksort( $channels, static function ( $a, $b ) use ( $counts ) { return ( $counts[ $a ] ?? 0 ) <=> ( $counts[ $b ] ?? 0 ) ?: $a <=> $b; } );
 				foreach ( $channels as $id => $channel ) {
 					$enrich = $enrich_archives && ( $counts[ $id ] ?? 0 ) < 8;
-					$state['pending'][ $id ] = array( 'key' => $channel['key'], 'cursor' => '', 'pages' => 0, 'attempts' => 0, 'seen' => array(), 'created' => 0, 'updated' => 0, 'skipped' => 0, 'since' => $enrich ? self::since( $now, 12 ) : $state['since'], 'usable_before' => $counts[ $id ] ?? 0 );
+					$state['pending'][ $id ] = array( 'key' => $channel['key'], 'cursor' => '', 'pages' => 0, 'attempts' => 0, 'seen' => array(), 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'since' => $enrich ? self::since( $now, 12 ) : $state['since'], 'usable_before' => $counts[ $id ] ?? 0 );
 				}
 				update_option( self::STATE, $state, false );
 			}
 			if ( $state['pending'] ) {
 				$id = array_key_first( $state['pending'] );
-				$job = $state['pending'][ $id ];
+				$job = $state['pending'][ $id ] + array( 'unchanged' => 0 );
 				if ( ! isset( $channels[ $id ] ) || $channels[ $id ]['key'] !== $job['key'] ) {
 					unset( $state['pending'][ $id ] );
 				} else {
@@ -125,7 +130,7 @@ final class BSC_TV_Player_Import {
 							if ( is_wp_error( $result ) ) { $error = $result->get_error_message(); break; }
 							++$state[ $result ];
 							++$job[ $result ];
-							$changed = $changed || 'skipped' !== $result;
+							$changed = $changed || in_array( $result, array( 'created', 'updated' ), true );
 						}
 					}
 					if ( $error ) {
@@ -133,7 +138,7 @@ final class BSC_TV_Player_Import {
 						else { $state['pending'][ $id ] = $job; }
 					} else {
 						++$job['pages'];
-						if ( max( $job['usable_before'] ?? 0, $job['created'] + $job['updated'] ) >= 8 ) { $job['since'] = $state['since']; }
+						if ( max( $job['usable_before'] ?? 0, $job['created'] + $job['updated'] + $job['unchanged'] ) >= 8 ) { $job['since'] = $state['since']; }
 						$cursor = $page['cursor'];
 						if ( $cursor && ( isset( $job['seen'][ $cursor ] ) || $job['pages'] >= self::MAX_PAGES ) ) { $error = 'Import partiel : pagination répétée ou limite de 100 pages atteinte.'; ++$state['errors']; $cursor = ''; }
 						if ( $cursor ) {
@@ -144,7 +149,7 @@ final class BSC_TV_Player_Import {
 						} else { unset( $state['pending'][ $id ] ); }
 					}
 					if ( isset( $state['pending'][ $id ] ) ) { $remaining = $state['pending'][ $id ]; unset( $state['pending'][ $id ] ); $state['pending'][ $id ] = $remaining; }
-					update_post_meta( $id, self::REPORT, array( 'at' => $now, 'error' => $error, 'pages' => $job['pages'], 'since' => $page_since, 'done' => ! isset( $state['pending'][ $id ] ), 'created' => $job['created'], 'updated' => $job['updated'], 'skipped' => $job['skipped'] ) );
+					update_post_meta( $id, self::REPORT, array( 'at' => $now, 'error' => $error, 'pages' => $job['pages'], 'since' => $page_since, 'done' => ! isset( $state['pending'][ $id ] ), 'created' => $job['created'], 'updated' => $job['updated'], 'unchanged' => $job['unchanged'], 'skipped' => $job['skipped'] ) );
 				}
 			}
 			if ( ! $state['pending'] ) {

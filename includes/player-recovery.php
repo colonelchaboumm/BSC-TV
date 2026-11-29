@@ -4,10 +4,25 @@ defined( 'ABSPATH' ) || exit;
 /** Repair gaps without moving any surviving programme's original wall-clock times. */
 final class BSC_TV_Player_Recovery {
 	public static function repair( $state, $pool, $now ) {
+		$old_vod = $state['vod'] ?? null;
+		if ( $old_vod && $old_vod['end'] > $now && isset( $pool[ $old_vod['key'] ] ) && empty( $pool[ $old_vod['key'] ]['music'] ) ) {
+			$media = $pool[ $old_vod['key'] ];
+			if ( $media['published_at'] > $old_vod['start'] ) { $state['vod'] = null; }
+			else {
+				$state['vod']['end'] = min( $old_vod['end'], $old_vod['start'] + $media['duration'] );
+				if ( $state['vod']['end'] <= $now ) { $state['vod'] = null; }
+			}
+		}
 		$rows = array(); $previous_music = ! empty( $state['vod']['music'] ) && ( $state['vod']['end'] ?? 0 ) > $now;
 		foreach ( $state['plan'] ?? array() as $row ) {
 			if ( ! isset( $pool[ $row['key'] ] ) || empty( $row['id'] ) || $row['end'] <= $row['start'] ) { continue; }
 			$music = ! empty( $row['music'] ) || ! empty( $pool[ $row['key'] ]['music'] );
+			if ( ! $music ) {
+				$media = $pool[ $row['key'] ];
+				if ( $media['published_at'] > $row['start'] ) { continue; }
+				$row['end'] = min( $row['end'], $row['start'] + $media['duration'] );
+				if ( $row['end'] <= $row['start'] ) { continue; }
+			}
 			if ( $row['end'] > $now && $music ) {
 				$clip = $row['music'] ?? $pool[ $row['key'] ]['music'];
 				$duration = ( $clip['duration'] ?? 0 ) + ( $clip['entry'] ?? 0 ) + ( $clip['exit'] ?? 0 );
@@ -16,9 +31,10 @@ final class BSC_TV_Player_Recovery {
 			$rows[] = $row;
 			if ( $row['end'] > $now ) { $previous_music = $music; }
 		}
-		if ( $rows !== ( $state['plan'] ?? array() ) ) {
+		if ( $rows !== ( $state['plan'] ?? array() ) || $old_vod !== ( $state['vod'] ?? null ) ) {
 			$state['plan'] = $rows; $state['plan_source'] = '';
 			$state['recovery_notice'] = array( 'at' => $now, 'reason' => 'queue_repaired' );
+			if ( $rows ) { $state['live_grid_until'] = max( $state['live_grid_until'] ?? 0, max( array_column( $rows, 'end' ) ) ); }
 		}
 		return $state;
 	}
@@ -94,12 +110,14 @@ final class BSC_TV_Player_Recovery {
 		if ( empty( $state['recovery_notice'] ) ) { return $rows; }
 		$forecast = $state; $forecast['live'] = null; $forecast['standby'] = null; $forecast['plan'] = array();
 		$cursor = max( $now, $state['vod']['end'] ?? $now ); $result = array();
+		// Keep manual commitments, but reserve near-term continuity before a distant automatic tail.
+		$fixed_left = count( array_filter( $rows, static function ( $row ) use ( $now ) { return $row['end'] > $now && ( $row['fixed'] ?? true ); } ) );
 		foreach ( $rows as $index => $row ) {
-			if ( $row['end'] <= $now ) { $result[] = $row; continue; }
+			if ( $row['end'] <= $now ) { continue; }
 			if ( $row['start'] > $cursor ) {
 				if ( ! empty( $row['music'] ) ) { continue; }
 				$forecast['vod'] = null; $forecast['plan'] = array( $row );
-				while ( $cursor + 30 <= $row['start'] && count( $result ) + count( $rows ) - $index < BSC_TV_Player_Schedule::MAX_SLOTS ) {
+				while ( $cursor + 30 <= $row['start'] && count( $result ) + $fixed_left < BSC_TV_Player_Schedule::MAX_SLOTS ) {
 					$forecast = self::ensure( $forecast, $pool, $settings, $cursor );
 					$slot = $forecast['vod'] ?? null;
 					if ( ! $slot || $slot['start'] !== $cursor || $slot['end'] <= $cursor || $slot['end'] > $row['start'] || ! empty( $slot['music'] ) ) { break; }
@@ -108,7 +126,9 @@ final class BSC_TV_Player_Recovery {
 				}
 				$forecast['plan'] = array();
 			}
+			if ( ! ( $row['fixed'] ?? true ) && count( $result ) + $fixed_left >= BSC_TV_Player_Schedule::MAX_SLOTS ) { continue; }
 			$result[] = $row; $cursor = max( $cursor, $row['end'] );
+			if ( $row['fixed'] ?? true ) { --$fixed_left; }
 			$forecast['vod'] = $row; $forecast['history'][ $row['key'] ] = array( 'end' => $row['end'] );
 			$forecast['aired'][] = $row;
 			BSC_TV_Music::begun( $forecast, $row );

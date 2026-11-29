@@ -15,6 +15,8 @@ Chaque écran d’antenne affiche un bandeau avec son numéro, son nom, un repè
 
 ## Préparer la chaîne française
 
+Depuis **1.29.0**, le catalogue recherche les sources françaises derrière les grandes séries d'archives World, avec un scan local borné et une sélection équilibrée par source. L'option de préférence pour les émissions d'au moins cinq minutes et la réparation des trous proches s'appliquent séparément sur les deux antennes. Les formats courts et choix manuels restent possibles. Voir [l'audit](AUDIT_1.29.0.md) pour les plafonds et la validation.
+
 1. Ouvrir **2 · Le live Français → Choisir les sources des émissions françaises**. Sans sélection manuelle, les sources dont la langue est déclarée `fr`, `fr-FR`, `fr_CA`, `Français`, `French`, `fra` ou `fre` sont utilisées. Le pays France seul ne suffit pas.
 2. Vérifier les sources et enregistrer leur sélection pour garder un choix explicite. Une source dont la langue n’est pas renseignée peut être sélectionnée après vérification de ses émissions françaises. **Revenir à la sélection automatique par langue** réactive le suivi automatique des nouvelles sources francophones.
 3. Les émissions et événements explicitement déclarés dans une autre langue sont exclus. En l’absence de langue pour l’émission, la déclaration de sa source sélectionnée est utilisée. Le plugin ne fait pas d’analyse audio pour vérifier la langue. Les brouillons, vidéos non intégrables ou soumises à une limite d’âge restent exclus.
@@ -41,6 +43,8 @@ Les années, la sélection musicale, les horaires et les noms des catégories pe
 Chaque bibliothèque dispose de 500 références au maximum. Une même URL peut être enregistrée dans les deux bibliothèques avec ses propres catégories et validations. La programmation musicale, les animations et leur durée suivent les réglages de l’antenne concernée.
 
 ## Elementor et shortcodes
+
+Depuis **1.30.0**, le widget **BSC TV — Grille du jour par chaîne** affiche World et France sur deux lignes, avec leurs logos à gauche et une journée commune. Choisir les deux antennes ou une seule ; les horaires, musiques, images, créateurs et couleurs sont personnalisables. Le shortcode `[bsc_tv_daily_grid station="both"]` propose la même vue. [Mode d’emploi](DAILY_GRID.md).
 
 Le **Live Player 24/7**, le **Programme du jour**, la **Pastille Live** et les widgets du programme proposent un champ **Chaîne TV**. Choisir la même chaîne pour le lecteur, sa liste et sa pastille. Les réglages de style existants restent disponibles pour chaque widget.
 

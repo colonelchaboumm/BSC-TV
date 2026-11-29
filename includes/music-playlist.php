@@ -84,8 +84,11 @@ final class BSC_TV_Music_Playlist {
 				if ( ! is_wp_error( $details ) && ! isset( $details['failed'][ $video_id ] ) ) {
 					$event = $details['videos'][ $video_id ] ?? null;
 					$clip['availability'] = $event && ! empty( $event['music_available'] ) ? 'available' : 'blocked'; $clip['checked_at'] = time();
+					if ( ! empty( $event['duration'] ) ) { $clip['duration'] = (int) $event['duration']; }
+					if ( ! empty( $event['image'] ) ) { $clip['image'] = BSC_TV_Content::url( $event['image'] ); }
+					if ( ! empty( $event['channel_title'] ) ) { $clip['channel'] = sanitize_text_field( $event['channel_title'] ); }
 				}
-				update_post_meta( $id, BSC_TV_Music::META, $clip );
+				update_post_meta( $id, BSC_TV_Music::META, wp_slash( $clip ) );
 				$job['seen'][ $video_id ] = true; continue;
 			}
 			$event = is_wp_error( $details ) ? null : ( $details['videos'][ $video_id ] ?? null );
@@ -96,7 +99,7 @@ final class BSC_TV_Music_Playlist {
 			$parts = preg_split( '/\s+(?:-|–|—)\s+/u', $title, 2 ); $artist = 2 === count( $parts ) ? trim( $parts[0] ) : '';
 			$thumbnails = $item['snippet']['thumbnails'] ?? array();
 			$clip = array( 'station' => BSC_TV_Stations::current(), 'artist' => $artist, 'title' => $artist ? trim( $parts[1] ) : $title, 'year' => 0, 'youtube_id' => $video_id, 'url' => 'https://www.youtube.com/watch?v=' . $video_id, 'categories' => array( $job['category'] ), 'region' => 'other', 'duration' => (int) ( $event['duration'] ?? 0 ), 'image' => BSC_TV_Content::url( $event['image'] ?? $thumbnails['high']['url'] ?? $thumbnails['medium']['url'] ?? $thumbnails['default']['url'] ?? '' ), 'channel' => sanitize_text_field( $event['channel_title'] ?? $item['snippet']['videoOwnerChannelTitle'] ?? '' ), 'active' => false, 'official' => false, 'rights' => 'pending', 'rights_note' => '', 'availability' => ! $known ? 'unchecked' : ( ! empty( $event['music_available'] ) ? 'available' : 'blocked' ), 'checked_at' => $known ? time() : 0, 'origin_playlist' => $job['playlist'], 'artist_suggested' => (bool) $artist );
-			$id = wp_insert_post( array( 'post_type' => BSC_TV_Music::POST, 'post_status' => 'publish', 'post_title' => $title, 'meta_input' => array( BSC_TV_Music::META => $clip ) ), true );
+			$id = wp_insert_post( array( 'post_type' => BSC_TV_Music::POST, 'post_status' => 'publish', 'post_title' => wp_slash( $title ), 'meta_input' => array( BSC_TV_Music::META => wp_slash( $clip ) ) ), true );
 			if ( is_wp_error( $id ) ) { return $id; }
 			$library[ $id ] = $clip; $index[ $video_id ] = $id; $job['seen'][ $video_id ] = true; ++$job['created'];
 		}

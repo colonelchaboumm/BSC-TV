@@ -146,28 +146,38 @@
 		let nextPoll = pollingInterval;
 		const groups = new Map();
 		for (const widget of document.querySelectorAll('[data-bsc-tv]')) {
-			const url = widget.dataset.bscTv;
+			let url;
+			try {
+				url = new URL(widget.dataset.bscTv, document.baseURI);
+				if (url.origin !== new URL(document.baseURI).origin || !['http:', 'https:'].includes(url.protocol) || !(/\/bsc-tv\/v1\/programme\/?$/.test(url.pathname) || url.searchParams.get('rest_route') === '/bsc-tv/v1/programme')) continue;
+				url = url.href;
+			} catch { continue; }
 			if (!groups.has(url)) groups.set(url, []);
 			groups.get(url).push(widget);
 		}
 		await Promise.allSettled(Array.from(groups, async ([url, widgets]) => {
-			const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
-			if (!response.ok) return;
-			const data = await response.json();
-			if (typeof data.html !== 'string' || !Number.isInteger(data.live)) return;
-			if (Number.isFinite(data.poll_after)) nextPoll = Math.min(nextPoll, Math.max(5, data.poll_after) * 1000);
-			for (const widget of widgets) {
-				const programme = widget.querySelector('.bsc-tv-programme');
-				if (!programme) continue;
-				if (!programme.contains(document.activeElement) && widget.bscTvMarkup !== data.html) {
-					programme.innerHTML = data.html;
-					widget.bscTvMarkup = data.html;
+			const controller = new AbortController();
+			const timeout = window.setTimeout(() => controller.abort(), 12000);
+			try {
+				const response = await fetch(url, { cache: 'no-store', credentials: 'same-origin', signal: controller.signal });
+				if (!response.ok) return;
+				const data = await response.json();
+				if (typeof data.html !== 'string' || !Number.isInteger(data.live)) return;
+				if (Number.isFinite(data.poll_after)) nextPoll = Math.min(nextPoll, Math.max(5, data.poll_after) * 1000);
+				for (const widget of widgets) {
+					if (!widget.isConnected) continue;
+					const programme = widget.querySelector('.bsc-tv-programme');
+					if (!programme) continue;
+					if (!programme.contains(document.activeElement) && widget.bscTvMarkup !== data.html) {
+						programme.innerHTML = data.html;
+						widget.bscTvMarkup = data.html;
+					}
+					updateBadge(widget, data.highlight);
+					widget.dataset.live = String(data.live);
+					const announcement = typeof data.announcement === 'string' ? data.announcement : (data.live ? `${data.live} émission${data.live > 1 ? 's' : ''} en direct` : 'Aucune émission en direct');
+					if (widget.bscTvAnnouncement !== announcement) { widget.querySelector('.bsc-tv-announcement').textContent = announcement; widget.bscTvAnnouncement = announcement; }
 				}
-				updateBadge(widget, data.highlight);
-				widget.dataset.live = String(data.live);
-				const announcement = typeof data.announcement === 'string' ? data.announcement : (data.live ? `${data.live} émission${data.live > 1 ? 's' : ''} en direct` : 'Aucune émission en direct');
-				if (widget.bscTvAnnouncement !== announcement) { widget.querySelector('.bsc-tv-announcement').textContent = announcement; widget.bscTvAnnouncement = announcement; }
-			}
+			} finally { window.clearTimeout(timeout); }
 		}));
 		return nextPoll;
 	};

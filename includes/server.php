@@ -100,9 +100,11 @@ final class BSC_TV_Server {
 			if ( ! $sync ) { return new WP_Error( 'server_tick_sync_busy', 'L’import quotidien est en cours. Nouveau contrôle au prochain passage.', array( 'status' => 409 ) ); }
 			$report = array( 'status' => 'running', 'started_at' => $now );
 			if ( ! update_option( self::TICK, $report, false ) ) { return new WP_Error( 'server_tick_claim', 'Impossible de réserver le contrôle.', array( 'status' => 503 ) ); }
-			BSC_TV_Sync::live( $sync );
+			$checked = BSC_TV_Sync::live( $sync );
 			BSC_TV_Stations::snapshots();
-			$report['status'] = BSC_TV_Sync::can_check_live( BSC_TV_Sync::settings() ) ? 'completed' : 'disabled';
+			$report['status'] = in_array( $checked['status'] ?? '', array( 'completed', 'completed_with_errors', 'disabled' ), true ) ? $checked['status'] : 'partial';
+			$report['checked'] = max( 0, (int) ( $checked['checked'] ?? 0 ) );
+			$report['errors'] = max( 0, (int) ( $checked['errors'] ?? 0 ) );
 			$report['finished_at'] = time(); update_option( self::TICK, $report, false );
 			return $report;
 		} catch ( Throwable $error ) {

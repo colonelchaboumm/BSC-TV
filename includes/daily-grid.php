@@ -1,0 +1,97 @@
+<?php
+
+defined( 'ABSPATH' ) || exit;
+
+/** The broadcast clocks of World and France on a shared, local-day timeline. */
+final class BSC_TV_Daily_Grid {
+
+	public static function register() {
+		wp_register_style( 'bsc-tv-daily-grid', BSC_TV_URL . 'assets/daily-grid.css', array(), BSC_TV_VERSION );
+		wp_register_script( 'bsc-tv-daily-grid', BSC_TV_URL . 'assets/daily-grid.js', array(), BSC_TV_VERSION, true );
+		add_shortcode( 'bsc_tv_daily_grid', static function ( $attributes ) { return self::render( (array) $attributes ); } );
+		add_action( 'rest_api_init', array( __CLASS__, 'rest' ) );
+	}
+
+	public static function config( $input ) {
+		$input = (array) $input;
+		$config = array( 'station' => in_array( $input['station'] ?? '', array( 'both', 'main', 'fr' ), true ) ? $input['station'] : 'both' );
+		foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now' ) as $name ) {
+			$config[ $name ] = in_array( $input[ $name ] ?? 'yes', array( 'yes', '1', 1, true ), true ) ? 'yes' : 'no';
+		}
+		$config['link_mode'] = in_array( $input['link_mode'] ?? '', array( 'watch', 'source', 'none' ), true ) ? $input['link_mode'] : 'watch';
+		$config['jump_label'] = is_scalar( $input['jump_label'] ?? null ) ? wp_html_excerpt( sanitize_text_field( $input['jump_label'] ), 100, '' ) : 'Maintenant';
+		foreach ( array( 'world' => 'main', 'fr' => 'fr' ) as $prefix => $station ) {
+			$brand = BSC_TV_Stations::brand( $station );
+			foreach ( array( 'logo', 'watch_url' ) as $name ) {
+				$value = $input[ $prefix . '_' . $name ] ?? '';
+				$value = is_array( $value ) ? ( $value['url'] ?? '' ) : $value;
+				$value = is_scalar( $value ) ? BSC_TV_Content::url( $value ) : '';
+				$config[ $prefix . '_' . $name ] = $value ?: $brand[ 'logo' === $name ? 'logo' : 'url' ];
+			}
+		}
+		return $config;
+	}
+
+	/** Collect only the already prepared public schedules; never query platforms. */
+	public static function programme( $config, $now = null ) {
+		$config = self::config( $config );
+		$now = $now ?? time();
+		$bounds = BSC_TV_Player::day_bounds( $now, wp_timezone_string() );
+		$stations = 'both' === $config['station'] ? array( 'main', 'fr' ) : array( $config['station'] );
+		$rows = array();
+		$poll = max( 5, min( 60, $bounds[1] - $now + 1 ) );
+		foreach ( $stations as $station ) {
+			$rows[ $station ] = BSC_TV_Stations::run( $station, static function () use ( $now ) { return BSC_TV_Player::day_snapshot( $now ); } );
+			$poll = min( $poll, $rows[ $station ]['poll_after'] );
+		}
+		return array( 'html' => self::markup( $config, $rows, $now, $bounds ), 'date' => wp_date( 'Y-m-d', $now ), 'start' => $bounds[0], 'end' => $bounds[1], 'server_time' => $now, 'poll_after' => $poll, 'timezone' => wp_timezone_string() );
+	}
+
+	/** A separate view also lets date and DST geometry be verified without a clock mutation. */
+	public static function markup( $config, $rows, $now, $bounds ) {
+		$config = self::config( $config );
+		$span = max( 1, $bounds[1] - $bounds[0] );
+		ob_start();
+		require BSC_TV_DIR . 'includes/daily-grid-view.php';
+		return ob_get_clean();
+	}
+
+	public static function percent( $value ) {
+		return rtrim( rtrim( number_format( max( 0, min( 100, $value ) ), 6, '.', '' ), '0' ), '.' ) . '%';
+	}
+
+	public static function rest() {
+		$args = array();
+		foreach ( self::config( array() ) as $name => $value ) { $args[ $name ] = array( 'type' => 'string', 'maxLength' => 2048 ); }
+		$args['station']['enum'] = array( 'both', 'main', 'fr' );
+		$args['link_mode']['enum'] = array( 'watch', 'source', 'none' );
+		foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now' ) as $name ) { $args[ $name ]['enum'] = array( 'yes', 'no', '1', '0', '' ); }
+		register_rest_route( 'bsc-tv/v1', '/daily-grid', array( 'methods' => WP_REST_Server::READABLE, 'permission_callback' => '__return_true', 'args' => $args, 'callback' => static function ( $request ) {
+			$response = new WP_REST_Response( self::programme( self::config( $request->get_query_params() ) ) );
+			$response->header( 'Cache-Control', 'no-store, max-age=0' );
+			return $response;
+		} ) );
+	}
+
+	public static function render( $settings = array() ) {
+		$settings = (array) $settings;
+		$config = self::config( $settings );
+		$data = self::programme( $config );
+		wp_enqueue_style( 'bsc-tv-daily-grid' );
+		wp_enqueue_script( 'bsc-tv-daily-grid' );
+		$title = is_scalar( $settings['title'] ?? null ) ? sanitize_text_field( $settings['title'] ) : 'Le programme TV du jour';
+		$url = add_query_arg( $config, rest_url( 'bsc-tv/v1/daily-grid' ) );
+		$content_id = wp_unique_id( 'bsc-daily-grid-content-' );
+		$position = self::percent( 100 * ( $data['server_time'] - $data['start'] ) / max( 1, $data['end'] - $data['start'] ) );
+		ob_start();
+		?>
+		<section class="bsc-daily-grid" data-bsc-daily-grid="<?php echo esc_url( $url ); ?>" data-grid-date="<?php echo esc_attr( $data['date'] ); ?>" data-grid-start="<?php echo esc_attr( $data['start'] ); ?>" data-grid-end="<?php echo esc_attr( $data['end'] ); ?>" data-grid-now="<?php echo esc_attr( $data['server_time'] ); ?>" data-grid-poll="<?php echo esc_attr( $data['poll_after'] ); ?>" style="--grid-now-left:<?php echo esc_attr( $position ); ?>;" aria-label="<?php echo esc_attr( $title ?: 'Programme TV du jour' ); ?>">
+			<?php if ( $title ) : ?><h2 class="bsc-daily-grid__heading"><?php echo esc_html( $title ); ?></h2><?php endif; ?>
+			<?php if ( 'yes' === $config['show_now'] ) : ?><button type="button" class="bsc-daily-grid__jump" data-grid-jump aria-controls="<?php echo esc_attr( $content_id ); ?>"><?php echo esc_html( $config['jump_label'] ?: 'Maintenant' ); ?></button><?php endif; ?>
+			<div id="<?php echo esc_attr( $content_id ); ?>" data-grid-content><?php echo $data['html']; // Escaped by daily-grid-view.php. ?></div>
+			<p class="bsc-daily-grid__status" data-grid-status role="status"></p>
+		</section>
+		<?php
+		return ob_get_clean();
+	}
+}

@@ -119,10 +119,9 @@ $forecast = BSC_TV_Player_Schedule::build( music_state( 5400, 0, false ), $pool,
 music_check( ! empty( $forecast[0]['music'] ) && $forecast[1]['start'] === $forecast[0]['end'], 'Existing scheduler persists break and next programme together' );
 $stable = music_state( 5400, 400 ); $disabled_forecast = BSC_TV_Player_Schedule::build( $stable, $pool, $off, $t );
 music_check( $disabled_forecast[0]['start'] === $t + 400 && empty( $disabled_forecast[0]['music'] ), 'Disabled module preserves the existing fixed grid' );
-$beer_only = array_diff_key( $pool, $music ); $legacy_selection = array();
-foreach ( $beer_only as $key => $media ) { $legacy_selection[ $key ] = array( $media['show_id'], $media['duration'], $media['published_at'], $media['channel_id'], $media['creator_key'], ! empty( $media['premiere'] ) ); } ksort( $legacy_selection );
-$legacy_signature = hash( 'sha256', json_encode( array( 'mixed-v1', $legacy_selection, $off['recent'], $off['repeat_hours'], $off['timezone'] ) ) );
-music_check( $legacy_signature === BSC_TV_Player_Schedule::signature( $beer_only, $off ), 'Disabled music preserves the previous plugin queue signature byte-for-byte' );
+$beer_only = array_diff_key( $pool, $music );
+$without_music = $off; unset( $without_music['music'] );
+music_check( BSC_TV_Player_Schedule::signature( $beer_only, $without_music ) === BSC_TV_Player_Schedule::signature( $beer_only, $off ), 'Disabled music does not add selection changes to the current programme algorithm' );
 $invalid_url = BSC_TV_Music_Admin::sanitize_clip( array( 'url' => 'https://www.twitch.tv/example' ) ); music_check( is_wp_error( $invalid_url ), 'Manual library rejects non-YouTube resources' );
 $unconfirmed = BSC_TV_Music_Admin::sanitize_clip( array( 'url' => $valid['url'], 'rights' => 'confirmed', 'rights_note' => 'test' ) ); music_check( 'pending' === $unconfirmed['rights'], 'A newly supplied URL cannot inherit approval without explicit confirmation' );
 $changed = BSC_TV_Music_Admin::sanitize_clip( array( 'url' => 'https://youtu.be/bbbbbbbbbbb', 'rights' => 'confirmed', 'rights_note' => 'test' ), $valid ); music_check( 'pending' === $changed['rights'], 'Changing a URL resets approval unless explicitly revalidated' );

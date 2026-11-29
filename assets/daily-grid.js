@@ -1,0 +1,194 @@
+(() => {
+	'use strict';
+	const selector = '[data-bsc-daily-grid]';
+	const widgets = new WeakMap();
+	const active = new Set();
+	const minimumDelay = 8000;
+	let elementorBound = false;
+	let started = false;
+	const now = () => performance.now();
+	const number = value => value !== null && value !== '' && typeof value !== 'boolean' && Number.isFinite(Number(value)) ? Number(value) : null;
+	const pollDelay = value => Math.max(minimumDelay, Math.min(60000, (number(value) || 30) * 1000));
+
+	function rootsIn(scope) {
+		return [...(scope?.matches?.(selector) ? [scope] : []), ...(scope?.querySelectorAll?.(selector) || [])];
+	}
+	function endpoint(value) {
+		try {
+			const url = new URL(value, document.baseURI);
+			const route = url.searchParams.get('rest_route');
+			if (url.origin !== new URL(document.baseURI).origin || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) return null;
+			if (route !== null ? route.replace(/\/$/, '') !== '/bsc-tv/v1/daily-grid' : !/\/bsc-tv\/v1\/daily-grid\/?$/.test(url.pathname)) return null;
+			return url;
+		} catch { return null; }
+	}
+	function isAvailable(state) { return !state.disposed && state.root.isConnected && state.visible && !document.hidden; }
+	function hasFocus(state) { return state.content.contains(document.activeElement); }
+	function status(state, message) { if (state.status && state.status.textContent !== message) state.status.textContent = message; }
+	function hideBrokenImage(event) {
+		if (event.target?.tagName === 'IMG') event.target.hidden = true;
+	}
+	function hideBrokenImages(state) {
+		for (const image of state.content.querySelectorAll('img')) if (image.complete && !image.naturalWidth) image.hidden = true;
+	}
+	function updateNow(state) {
+		const start = number(state.root.dataset.gridStart);
+		const end = number(state.root.dataset.gridEnd);
+		const timestamp = state.serverTime + (now() - state.serverAt) / 1000;
+		const inside = start !== null && end > start && timestamp >= start && timestamp < end;
+		const ratio = inside ? (timestamp - start) / (end - start) : 0;
+		state.root.style.setProperty('--grid-now-left', `${ratio * 100}%`);
+		for (const marker of state.content.querySelectorAll('.bsc-daily-grid__now')) marker.hidden = !inside;
+		const jump = state.root.querySelector('[data-grid-jump]');
+		if (jump) jump.disabled = !inside;
+		return inside ? ratio : null;
+	}
+	function jumpToNow(state) {
+		const ratio = updateNow(state);
+		const scroll = state.content.querySelector('.bsc-daily-grid__scroll');
+		const track = state.content.querySelector('.bsc-daily-grid__track');
+		const station = state.content.querySelector('.bsc-daily-grid__station');
+		if (ratio === null || !scroll || !track) return;
+		const labelWidth = station?.getBoundingClientRect().width || 0;
+		const viewportWidth = Math.max(0, scroll.clientWidth - labelWidth);
+		const left = Math.max(0, Math.min(scroll.scrollWidth - scroll.clientWidth, ratio * track.getBoundingClientRect().width - viewportWidth / 3));
+		const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+		if (scroll.scrollTo) scroll.scrollTo({ left, behavior }); else scroll.scrollLeft = left;
+	}
+	function stop(state) {
+		window.clearTimeout(state.timer);
+		state.timer = null;
+		state.controller?.abort();
+	}
+	function dispose(root) {
+		const state = widgets.get(root);
+		if (!state || state.disposed) return;
+		state.disposed = true;
+		stop(state);
+		window.clearTimeout(state.focusTimer);
+		state.observer?.disconnect();
+		root.removeEventListener('click', state.click);
+		root.removeEventListener('error', hideBrokenImage, true);
+		state.content.removeEventListener('focusout', state.focusout);
+		state.pending = null;
+		active.delete(root);
+		widgets.delete(root);
+	}
+	function schedule(state) {
+		window.clearTimeout(state.timer);
+		if (!isAvailable(state) || state.loading) return;
+		const delay = Math.max(0, state.lastRequest + state.poll - now());
+		state.timer = window.setTimeout(() => refresh(state), delay);
+	}
+	function applyData(state, data) {
+		if (state.disposed || !state.root.isConnected) return;
+		if (data.html !== state.lastHtml && hasFocus(state)) { state.pending = data; return; }
+		state.pending = null;
+		if (data.html !== state.lastHtml) {
+			const previous = state.content.querySelector('.bsc-daily-grid__scroll');
+			const scrollLeft = previous?.scrollLeft || 0;
+			state.content.innerHTML = data.html;
+			const scroll = state.content.querySelector('.bsc-daily-grid__scroll');
+			if (scroll) scroll.scrollLeft = Math.max(0, Math.min(scrollLeft, scroll.scrollWidth - scroll.clientWidth));
+			state.lastHtml = data.html;
+			hideBrokenImages(state);
+		}
+		state.root.dataset.gridDate = data.date;
+		state.root.dataset.gridStart = String(data.start);
+		state.root.dataset.gridEnd = String(data.end);
+		state.root.dataset.gridNow = String(data.server_time);
+		state.root.dataset.gridPoll = String(data.poll_after);
+		state.serverTime = data.server_time;
+		state.serverAt = data.receivedAt;
+		state.poll = pollDelay(data.poll_after);
+		updateNow(state);
+	}
+	async function refresh(state) {
+		if (!state.root.isConnected) { dispose(state.root); return; }
+		if (!isAvailable(state) || state.loading) return;
+		if (now() - state.lastRequest < minimumDelay) { schedule(state); return; }
+		state.loading = true;
+		state.lastRequest = now();
+		const controller = state.controller = new AbortController();
+		const timeout = window.setTimeout(() => controller.abort(), 12000);
+		try {
+			const response = await fetch(state.url, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
+			if (!response.ok) throw new Error('Programme unavailable');
+			const data = await response.json();
+			if (controller.signal.aborted || state.disposed || !state.root.isConnected) return;
+			if (typeof data.html !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data.date) || number(data.start) === null || number(data.end) === null || number(data.end) <= number(data.start) || number(data.server_time) === null) throw new Error('Invalid programme');
+			applyData(state, { ...data, start: Number(data.start), end: Number(data.end), server_time: Number(data.server_time), poll_after: Math.max(5, Math.min(60, number(data.poll_after) || 30)), receivedAt: now() });
+			status(state, '');
+		} catch {
+			if (isAvailable(state)) status(state, 'Actualisation indisponible. Nouvelle tentative automatique.');
+		} finally {
+			window.clearTimeout(timeout);
+			if (state.controller === controller) state.controller = null;
+			state.loading = false;
+			schedule(state);
+		}
+	}
+	function resume(state) {
+		if (!isAvailable(state)) { stop(state); return; }
+		updateNow(state);
+		if (state.pending && !hasFocus(state)) applyData(state, state.pending);
+		refresh(state);
+	}
+	function init(root) {
+		if (widgets.has(root)) return widgets.get(root);
+		const content = root.querySelector('[data-grid-content]');
+		const url = endpoint(root.dataset.bscDailyGrid);
+		if (!content || !url) return null;
+		const state = { root, content, url, status: root.querySelector('[data-grid-status]'), visible: !window.IntersectionObserver, disposed: false, loading: false, lastRequest: -Infinity, lastHtml: content.innerHTML, poll: pollDelay(root.dataset.gridPoll), serverTime: number(root.dataset.gridNow) || Date.now() / 1000, serverAt: now(), pending: null };
+		widgets.set(root, state);
+		active.add(root);
+		state.click = event => { if (event.target.closest?.('[data-grid-jump]')) jumpToNow(state); };
+		state.focusout = () => {
+			window.clearTimeout(state.focusTimer);
+			state.focusTimer = window.setTimeout(() => { if (isAvailable(state) && state.pending && !hasFocus(state)) applyData(state, state.pending); }, 0);
+		};
+		root.addEventListener('click', state.click);
+		root.addEventListener('error', hideBrokenImage, true);
+		content.addEventListener('focusout', state.focusout);
+		hideBrokenImages(state);
+		updateNow(state);
+		if (window.IntersectionObserver) {
+			state.observer = new window.IntersectionObserver(entries => {
+				if (!root.isConnected) { dispose(root); return; }
+				state.visible = entries.some(entry => entry.target === root && entry.isIntersecting);
+				resume(state);
+			}, { rootMargin: '100px' });
+			state.observer.observe(root);
+		} else resume(state);
+		return state;
+	}
+	function scan(scope) { for (const root of rootsIn(scope)) init(root); }
+	function cleanup() { for (const root of active) if (!root.isConnected) dispose(root); }
+	function bindElementor() {
+		if (elementorBound || !window.elementorFrontend?.hooks) return;
+		window.elementorFrontend.hooks.addAction('frontend/element_ready/bsc-tv-daily-grid.default', scope => { cleanup(); scan(scope?.[0] || scope || document); });
+		elementorBound = true;
+	}
+	function start() {
+		if (started) return;
+		started = true;
+		scan(document);
+		bindElementor();
+		window.addEventListener('elementor/frontend/init', bindElementor);
+		window.jQuery?.(window).on('elementor/frontend/init.bscDailyGrid', bindElementor);
+		document.addEventListener('visibilitychange', () => { cleanup(); bindElementor(); for (const root of active) resume(widgets.get(root)); });
+		if (window.MutationObserver) {
+			new window.MutationObserver(records => {
+				cleanup();
+				for (const record of records) for (const node of record.addedNodes) if (node.nodeType === 1) scan(node);
+			}).observe(document.documentElement, { childList: true, subtree: true });
+		}
+		window.setInterval(() => {
+			cleanup();
+			bindElementor();
+			if (!window.MutationObserver) scan(document);
+			if (!document.hidden) for (const root of active) { const state = widgets.get(root); if (state.visible) updateNow(state); }
+		}, 15000);
+	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
+})();

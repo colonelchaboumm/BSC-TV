@@ -17,7 +17,7 @@ class Node {
   removeEventListener(name, callback) { this.events.get(name)?.delete(callback); }
   async fire(name) { for (const callback of this.events.get(name) || []) await callback({ target: this }); }
 }
-function environment(modes = ['1'], hidden = false, blocked = false) {
+function environment(modes = ['1'], hidden = false, blocked = false, options = {}) {
   const roots = modes.map(mode => {
     const root = new Node(); root.dataset = { bscPlayer: 'https://bsc.example/wp-json/bsc-tv/v1/player', autoplay: mode, muted: '0' };
     for (const selector of ['[data-player-mount]', '.bsc-player__screen', '[data-player-message]', '[data-player-pause]', '[data-player-controls]', '[data-player-mute]', '[data-player-volume]', '[data-player-volume-control]', '[data-player-toolbar]', '[data-player-meta]', '[data-player-source]']) root.nodes.set(selector, new Node());
@@ -28,7 +28,8 @@ function environment(modes = ['1'], hidden = false, blocked = false) {
   document.createElement = () => new Node();
   const observers = []; const players = []; const timers = new Map(); const pulses = [];
   let nextTimer = 0; let requests = 0;
-  const state = { blocked };
+	const state = { blocked };
+	if (options.defer) state.wait = new Promise(resolve => { state.release = resolve; });
   class Observer {
     constructor(callback) { this.callback = callback; observers.push(this); }
     observe() {} disconnect() {}
@@ -43,8 +44,8 @@ function environment(modes = ['1'], hidden = false, blocked = false) {
     destroy() { this.destroyed = true; }
   }
   const window = { YT: { Player, PlayerState: { PLAYING: 1, ENDED: 0 } }, setTimeout(callback, delay) { timers.set(++nextTimer, { callback, delay }); return nextTimer; }, clearTimeout(id) { timers.delete(id); }, setInterval(callback) { pulses.push(callback); return pulses.length; }, clearInterval() {} };
-  const context = { document, window, IntersectionObserver: Observer, location: { origin: 'https://bsc.example', hostname: 'bsc.example' }, performance: { now: () => 0 }, URL, Intl, Date, Error, AbortController,
-    async fetch() { requests++; return { ok: true, async json() { return { enabled: true, server_time: 1000, timezone: 'Europe/Paris', tolerance: 8, next: [], current: { key: 'youtube:current', resource: { platform: 'youtube', id: 'M7lc1UVf-VE' }, title: 'Le live', start: 900, end: 2000, live: false, url: 'https://youtu.be/M7lc1UVf-VE' } }; } }; }
+  const context = { document, window, IntersectionObserver: options.observer === false ? undefined : Observer, location: { origin: 'https://bsc.example', hostname: 'bsc.example' }, performance: { now: () => 0 }, URL, Intl, Date, Error, AbortController,
+    async fetch(url, config) { requests++; state.signal = config.signal; if (state.wait) await state.wait; return { ok: true, async json() { return { enabled: true, server_time: 1000, timezone: 'Europe/Paris', tolerance: 8, next: [], current: { key: 'youtube:current', resource: { platform: 'youtube', id: 'M7lc1UVf-VE' }, title: 'Le live', start: 900, end: 2000, live: false, url: 'https://youtu.be/M7lc1UVf-VE' } }; } }; }
   };
   vm.runInNewContext(code, context);
   return { roots, document, observers, players, state, timers, pulses, requests: () => requests };
@@ -78,6 +79,27 @@ denied.state.blocked = false; await denied.roots[0].querySelector('[data-player-
 check(denied.players[0].playing && denied.players.length === 1, 'The existing play/pause icon resumes the official player without a separate start button');
 const pending = environment(['1']); pending.observers[0].visible(1); await flush();
 check(pending.players.length === 1 && pending.players[0].playing, 'Visibility detected during the initial data request still results in automatic playback');
-for (const scene of [visible, background, manual, denied, pending]) { for (const root of scene.roots) root.isConnected = false; for (const pulse of scene.pulses) pulse(); }
-check([visible, background, manual, denied, pending].every(scene => scene.timers.size === 0), 'Removing automatically started widgets cleans up their pending timers');
+const legacy = environment(['1'], false, false, { observer: false }); await flush();
+check(legacy.players.length === 1 && legacy.players[0].playing, 'A browser without IntersectionObserver can still start the television player');
+const detached = environment(['1'], false, false, { defer: true });
+detached.observers[0].visible(1); detached.roots[0].isConnected = false; detached.pulses[0](); detached.state.release(); await flush();
+check(detached.state.signal.aborted && detached.players.length === 0 && detached.timers.size === 0, 'A late response after Elementor removal cannot create a detached player or rearm polling');
+const lateBackground = environment(['1'], false, false, { defer: true });
+lateBackground.observers[0].visible(1); lateBackground.document.hidden = true;
+await lateBackground.document.fire('visibilitychange'); lateBackground.state.release(); await flush();
+check(lateBackground.players.length === 0 && lateBackground.timers.size === 0 && lateBackground.roots[0].querySelector('[data-player-source]').href === undefined, 'A response received after hiding the tab cannot render a source, start its SDK or rearm polling');
+lateBackground.document.hidden = false; await lateBackground.document.fire('visibilitychange'); await flush();
+check(lateBackground.requests() === 2 && lateBackground.players.length === 1 && lateBackground.players[0].playing, 'Returning to a tab with a deferred response fetches fresh data and starts the visible programme');
+const lateManual = environment(['0']); await flush();
+lateManual.state.wait = new Promise(resolve => { lateManual.state.release = resolve; });
+const manualClick = lateManual.roots[0].querySelector('[data-player-pause]').fire('click');
+lateManual.document.hidden = true; await lateManual.document.fire('visibilitychange'); lateManual.state.release(); await manualClick; await flush();
+check(lateManual.players.length === 0 && lateManual.timers.size === 0, 'A manual join awaiting a response also defers SDK loading while the tab is hidden');
+lateManual.document.hidden = false; await lateManual.document.fire('visibilitychange'); await flush();
+check(lateManual.players.length === 1 && lateManual.players[0].playing, 'A manual join deferred in the background resumes when the tab becomes visible');
+const replaced = environment(['1','1']); replaced.observers[0].visible(1); await flush();
+replaced.roots[0].isConnected = false; replaced.observers[1].visible(1); await flush();
+check(replaced.players.length === 2 && replaced.players[0].destroyed && replaced.players[1].playing, 'Replacing an autoplay widget releases its slot for the new visible player');
+for (const scene of [visible, background, manual, denied, pending, legacy, detached, lateBackground, lateManual, replaced]) { for (const root of scene.roots) root.isConnected = false; for (const pulse of scene.pulses) pulse(); }
+check([visible, background, manual, denied, pending, legacy, detached, lateBackground, lateManual, replaced].every(scene => scene.timers.size === 0), 'Removing automatically started widgets cleans up their pending timers');
 console.log(`OK ${checks} autoplay browser checks.`);
