@@ -77,7 +77,7 @@ final class BSC_TV_Player_Daily {
 					if ( is_wp_error( $state ) ) { $report['error'] = $state->get_error_message(); break; }
 					++$report['pages'];
 					$report['remaining'] = count( $state['pending'] );
-					foreach ( array( 'created', 'updated', 'skipped', 'errors' ) as $field ) { $report[ $field ] = $state[ $field ]; }
+					foreach ( array( 'created', 'updated', 'unchanged', 'skipped', 'errors' ) as $field ) { $report[ $field ] = $state[ $field ] ?? 0; }
 					update_option( self::REPORT, $report, false );
 				} while ( $state['pending'] && $report['pages'] < max( 1, min( 10000, $max_pages ) ) && microtime( true ) + 30 < $deadline );
 				$report['status'] = is_wp_error( $state ) || ! empty( $state['pending'] ) ? 'partial' : ( empty( $state['errors'] ) ? 'completed' : 'completed_with_errors' );

@@ -216,14 +216,15 @@ final class BSC_TV_Sync {
 	}
 
 	public static function live( $held_lock = null ) {
-		if ( ! $held_lock && class_exists( 'BSC_TV_Server' ) && BSC_TV_Server::enabled() ) { return; }
+		$report = array( 'status' => 'disabled', 'checked' => 0, 'errors' => 0 );
+		if ( ! $held_lock && class_exists( 'BSC_TV_Server' ) && BSC_TV_Server::enabled() ) { return $report; }
 		$settings = self::settings();
 		if ( ! self::can_check_live( $settings ) ) {
-			return;
+			return $report;
 		}
 		$lock = $held_lock ?: BSC_TV_Content::lock( self::LOCK );
 		if ( ! $lock ) {
-			return;
+			$report['status'] = 'busy'; return $report;
 		}
 		try {
 			$now = time();
@@ -256,13 +257,17 @@ final class BSC_TV_Sync {
 			}
 			foreach ( array( 'twitch', 'kick' ) as $platform ) {
 				if ( ! empty( $channels[ $platform ] ) && $settings[ $platform . '_id' ] && $settings[ $platform . '_secret' ] ) {
-					self::$platform( $channels[ $platform ], $settings, $now );
+					$checked = self::$platform( $channels[ $platform ], $settings, $now );
+					$report['checked'] += $checked['checked']; $report['errors'] += $checked['errors'];
 				}
 			}
 			if ( $settings['youtube_key'] ) {
-				self::live_youtube( $channels['youtube'] ?? array(), $settings['youtube_key'], $now );
+				$checked = self::live_youtube( $channels['youtube'] ?? array(), $settings['youtube_key'], $now );
+				$report['checked'] += $checked['checked']; $report['errors'] += $checked['errors'];
 			}
 			update_option( self::LAST_LIVE, $now, false );
+			$report['status'] = $report['errors'] ? 'completed_with_errors' : 'completed';
+			return $report;
 		} finally {
 			if ( ! $held_lock ) { BSC_TV_Content::unlock( self::LOCK, $lock ); }
 		}
@@ -401,17 +406,26 @@ final class BSC_TV_Sync {
 	}
 
 	private static function twitch( $channels, $settings, $now ) {
+		$report = array( 'checked' => count( $channels ), 'errors' => 0 );
 		$token = self::oauth( 'twitch', $settings );
 		if ( is_wp_error( $token ) ) {
 			self::error( $channels, $token, 'live_error' );
-			return;
+			$report['errors'] = count( $channels ); return $report;
 		}
 		$headers = array( 'Authorization' => 'Bearer ' . $token, 'Client-Id' => $settings['twitch_id'] );
 		$api = 'https://api.twitch.tv/helix/';
 		foreach ( array_chunk( $channels, 100, true ) as $group ) {
 			$logins = array_column( $group, 'key' );
 			$streams = self::require_items( self::request( $api . 'streams?first=100&' . self::repeated( 'user_login', $logins ), $headers ), 'data' );
+			if ( ! is_wp_error( $streams ) ) {
+				foreach ( $streams['data'] as $stream ) {
+					if ( ! is_array( $stream ) || ! isset( $stream['id'], $stream['user_login'], $stream['type'] ) || ! is_string( $stream['user_login'] ) || ! is_string( $stream['type'] ) || ! in_array( strtolower( $stream['user_login'] ), $logins, true ) || ( 'live' === $stream['type'] && ( ! isset( $stream['title'], $stream['started_at'] ) || ! BSC_TV_Content::parse_date( $stream['started_at'], false ) ) ) ) {
+						$streams = new WP_Error( 'bsc_tv_api_shape', 'Réponse Twitch des directs incomplète.' ); break;
+					}
+				}
+			}
 			if ( is_wp_error( $streams ) ) {
+				$report['errors'] += count( $group );
 				self::error( $group, $streams, 'live_error' );
 				self::forget_oauth( 'twitch', $settings, $streams );
 				continue;
@@ -428,6 +442,7 @@ final class BSC_TV_Sync {
 				self::save( $channel, array( 'live' => $live, 'live_at' => $now, 'live_error' => '' ) );
 			}
 		}
+		return $report;
 	}
 
 	private static function discover_twitch( $channel, $settings, $now ) {
@@ -506,14 +521,16 @@ final class BSC_TV_Sync {
 	}
 
 	private static function kick( $channels, $settings, $now ) {
+		$report = array( 'checked' => count( $channels ), 'errors' => 0 );
 		$token = self::oauth( 'kick', $settings );
 		if ( is_wp_error( $token ) ) {
 			self::error( $channels, $token, 'live_error' );
-			return;
+			$report['errors'] = count( $channels ); return $report;
 		}
 		foreach ( array_chunk( $channels, 50 ) as $group ) {
 			$result = self::require_items( self::request( 'https://api.kick.com/public/v1/channels?' . self::repeated( 'slug', array_column( $group, 'key' ) ), array( 'Authorization' => 'Bearer ' . $token ) ), 'data' );
 			if ( is_wp_error( $result ) ) {
+				$report['errors'] += count( $group );
 				self::error( $group, $result, 'live_error' );
 				self::forget_oauth( 'kick', $settings, $result );
 				continue;
@@ -521,6 +538,7 @@ final class BSC_TV_Sync {
 			$items = self::indexed( $result['data'] ?? array(), 'slug' );
 			foreach ( $group as $channel ) {
 				$item = $items[ $channel['key'] ] ?? array();
+				if ( ! $item ) { ++$report['errors']; }
 				$live = array();
 				if ( ! empty( $item['stream']['is_live'] ) && self::matches( $channel, $item['stream_title'] . ' ' . ( $item['category']['name'] ?? '' ) ) ) {
 					$start = BSC_TV_Content::parse_date( $item['stream']['start_time'], false );
@@ -530,6 +548,7 @@ final class BSC_TV_Sync {
 				self::save( $channel, array( 'live' => $live, 'live_at' => $now, 'live_error' => $item ? '' : 'Chaîne Kick introuvable.' ) );
 			}
 		}
+		return $report;
 	}
 
 	private static function archive_disappeared_live( $channel, $live ) {
@@ -597,19 +616,28 @@ final class BSC_TV_Sync {
 	private static function yt_details( $key, $video_ids ) {
 		$videos = array();
 		$failed = array();
+		$missing = array();
 		foreach ( array_chunk( array_unique( $video_ids ), 50 ) as $group ) {
 			$result = self::yt_request( 'videos', $key, array( 'part' => 'snippet,liveStreamingDetails,contentDetails,status', 'id' => implode( ',', $group ) ) );
 			if ( is_wp_error( $result ) ) {
 				$failed += array_fill_keys( $group, $result->get_error_message() );
 				continue;
 			}
-			foreach ( (array) ( $result['items'] ?? array() ) as $item ) {
+			$expected = array_fill_keys( $group, true ); $seen = array();
+			foreach ( $result['items'] as $item ) {
+				$flag = is_array( $item ) ? ( $item['snippet']['liveBroadcastContent'] ?? null ) : null;
+				$start = is_array( $item ) ? ( $item['liveStreamingDetails']['actualStartTime'] ?? $item['liveStreamingDetails']['scheduledStartTime'] ?? '' ) : '';
+				if ( ! is_array( $item ) || ! is_string( $item['id'] ?? null ) || ! isset( $expected[ $item['id'] ] ) || isset( $seen[ $item['id'] ] ) || ! in_array( $flag, array( 'none', 'upcoming', 'live' ), true ) || ( 'none' !== $flag && ! BSC_TV_Content::parse_date( $start, false ) ) ) { $failed += array_fill_keys( $group, 'Réponse des métadonnées YouTube incomplète.' ); continue 2; }
+				$seen[ $item['id'] ] = true;
+			}
+			$missing = array_merge( $missing, array_keys( array_diff_key( $expected, $seen ) ) );
+			foreach ( $result['items'] as $item ) {
 				$videos[ $item['id'] ] = self::yt_event( $item );
 			}
 		}
 		// Retain authoritative playback restrictions on already-known sources too,
 		// including videos filtered out of a replay import before store() is called.
-		BSC_TV_Player::remember_access( $videos, time() );
+		BSC_TV_Player::remember_access( $videos, time(), $missing );
 		return array( $videos, $failed );
 	}
 
@@ -699,6 +727,7 @@ final class BSC_TV_Sync {
 
 	private static function live_youtube( $channels, $key, $now ) {
 		$manual_shows = self::manual_youtube_ids( $now, true );
+		$report = array( 'checked' => count( $channels ) + count( $manual_shows ), 'errors' => 0 );
 		$checks = array();
 		$all_ids = array_values( $manual_shows );
 		foreach ( $channels as $channel ) {
@@ -713,12 +742,14 @@ final class BSC_TV_Sync {
 			$all_ids = array_merge( $all_ids, array_keys( $checks[ $channel['id'] ] ?? array() ) );
 		}
 		list( $videos, $failed ) = self::yt_details( $key, $all_ids );
+		foreach ( $manual_shows as $id ) { if ( isset( $failed[ $id ] ) ) { ++$report['errors']; } }
 		self::save_manual_youtube( $manual_shows, $videos, $failed, $now );
 		foreach ( $channels as $channel ) {
 			$tracked = $checks[ $channel['id'] ] ?? array();
 			$ids = array_keys( $tracked );
 			$errors = array_intersect_key( $failed, array_fill_keys( $ids, true ) );
 			if ( $errors ) {
+				++$report['errors'];
 				self::save( $channel, array( 'live_error' => reset( $errors ) ) );
 				continue;
 			}
@@ -743,6 +774,7 @@ final class BSC_TV_Sync {
 			}
 			self::save( $channel, array( 'live' => $live, 'schedule' => array_values( $schedule ), 'live_at' => $now, 'live_error' => '' ) );
 		}
+		return $report;
 	}
 
 	private static function discover_youtube( $channel, $key, $now ) {
@@ -810,10 +842,12 @@ final class BSC_TV_Sync {
 				}
 			}
 		}
-		$active = array_filter( $state['live'] ?? array(), static function ( $event ) use ( $videos, $failed ) {
-			return isset( $failed[ $event['id'] ] ) || 'live' === ( $videos[ $event['id'] ]['status'] ?? '' );
-		} );
-		self::save( $channel, array( 'channel_id' => $channel_id, 'schedule' => $schedule, 'live' => array_values( $active ), 'ids' => array_keys( $failed ), 'schedule_attempt' => $attempt, 'schedule_error' => $error ?: ( $failed ? reset( $failed ) : '' ) ) );
+		$active = array_column( array_filter( $schedule, static function ( $event ) { return 'live' === ( $event['status'] ?? '' ); } ), null, 'id' );
+		$uncertain_live = array_intersect_key( $failed, array_fill_keys( array_column( $state['live'] ?? array(), 'id' ), true ) );
+		$changes = array( 'channel_id' => $channel_id, 'schedule' => $schedule, 'live' => array_values( $active ), 'ids' => array_keys( $failed ), 'schedule_attempt' => $attempt, 'schedule_error' => $error ?: ( $failed ? reset( $failed ) : '' ) );
+		if ( ! $uncertain_live ) { $changes['live_at'] = $now; $changes['live_error'] = ''; }
+		else { $changes['live_error'] = reset( $uncertain_live ); }
+		self::save( $channel, $changes );
 	}
 
 	private static function yt_budget( $now, $cost ) {
@@ -869,20 +903,23 @@ final class BSC_TV_Sync {
 		$thumbnails = $snippet['thumbnails'] ?? array();
 		$thumbnail = $thumbnails['maxres']['url'] ?? $thumbnails['standard']['url'] ?? $thumbnails['high']['url'] ?? $thumbnails['medium']['url'] ?? $thumbnails['default']['url'] ?? '';
 		$duration = 0;
+		$duration_known = false;
 		try {
 			$duration_code = $item['contentDetails']['duration'] ?? '';
-			if ( preg_match( '/^P(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$/D', $duration_code ) ) {
+			if ( is_string( $duration_code ) && preg_match( '/^P(?=\d|T\d)(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$/D', $duration_code ) ) {
 				$interval = new DateInterval( $duration_code );
 				$duration = $interval->d * DAY_IN_SECONDS + $interval->h * HOUR_IN_SECONDS + $interval->i * MINUTE_IN_SECONDS + $interval->s;
+				$duration_known = true;
 			}
 		} catch ( Exception $exception ) {
 			$duration = 0;
 		}
 		$published = max( BSC_TV_Content::parse_date( $snippet['publishedAt'] ?? '', false ), BSC_TV_Content::parse_date( $detail['actualEndTime'] ?? '', false ) );
-		$age_restricted = 'ytAgeRestricted' === ( $item['contentDetails']['contentRating']['ytRating'] ?? '' ) ? true : ( isset( $item['contentDetails']['duration'] ) ? false : null );
+		$age_restricted = 'ytAgeRestricted' === ( $item['contentDetails']['contentRating']['ytRating'] ?? '' ) ? true : ( $duration_known ? false : null );
 		$regions = $item['contentDetails']['regionRestriction'] ?? array();
 		$music_region = ( ! isset( $regions['allowed'] ) || in_array( 'FR', (array) $regions['allowed'], true ) ) && ! in_array( 'FR', (array) ( $regions['blocked'] ?? array() ), true );
 		$playable = $duration > 0 && ! empty( $item['status']['embeddable'] ) && 'public' === ( $item['status']['privacyStatus'] ?? '' ) && 'processed' === ( $item['status']['uploadStatus'] ?? 'processed' ) && 'none' === $flag;
+		$available = $duration_known && isset( $snippet['liveBroadcastContent'], $item['status']['privacyStatus'], $item['status']['embeddable'] ) ? ( 'public' === $item['status']['privacyStatus'] && 'processed' === ( $item['status']['uploadStatus'] ?? 'processed' ) ) : null;
 		// A complete public upload remains a replay when the daily metadata refresh reads it again.
 		if ( $playable ) { $status = 'ended'; $start = $start ?: $published; }
 		return self::event( $item['id'], $snippet['title'] ?? 'Direct YouTube', 'https://www.youtube.com/watch?v=' . $item['id'], $thumbnail, $start, $end > $start ? $end : 0 ) + array(
@@ -890,6 +927,7 @@ final class BSC_TV_Sync {
 			'published_at' => $published,
 			'embeddable' => isset( $item['status']['embeddable'] ) ? (bool) $item['status']['embeddable'] : null,
 			'age_restricted' => $age_restricted,
+			'available' => $available,
 			'playable' => $playable && ! $age_restricted,
 			'music_available' => $playable && ! $age_restricted && $music_region,
 		);

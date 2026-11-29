@@ -38,7 +38,7 @@ add_filter( 'pre_http_request', static function ( $pre, $args, $request_url ) us
 		if ( 'empty' === $mode ) { $data = array( 'items' => array() ); }
 		elseif ( 'capacity' === $mode ) { $data = array( 'items' => array( playlist_item( 'eeeeeeeeeee', 'Extra - Track' ), playlist_item( 'aaaaaaaaaaa', 'Keep - Existing' ) ) ); }
 		elseif ( 'cycle' === $mode ) { $data = array( 'items' => array( playlist_item( 'aaaaaaaaaaa', 'Artist A - Track A' ) ), 'nextPageToken' => 'cycle' ); }
-		elseif ( 'metadata-error' === $mode ) { $data = array( 'items' => array( playlist_item( 'ddddddddddd', 'Unverified - Metadata missing' ) ) ); }
+		elseif ( in_array( $mode, array( 'metadata-error', 'metadata-retry' ), true ) ) { $data = array( 'items' => array( playlist_item( 'ddddddddddd', 'Unverified - Metadata missing' ) ) ); }
 		elseif ( ! empty( $query['pageToken'] ) ) { $data = array( 'items' => array( playlist_item( 'aaaaaaaaaaa', 'Duplicate A' ), playlist_item( 'bbbbbbbbbbb', 'Artist B – Track B' ) ) ); }
 		else { $data = array( 'items' => array( playlist_item( 'aaaaaaaaaaa', 'Artist A - Track A' ), playlist_item( 'aaaaaaaaaaa', 'Duplicate A' ), playlist_item( 'ccccccccccc', 'Deleted video' ), playlist_item( 'private0000', 'Private video', true ), playlist_item( 'bad-id', 'Invalid' ) ), 'nextPageToken' => 'second', 'pageInfo' => array( 'totalResults' => 7 ) ); }
 	} else {
@@ -93,6 +93,10 @@ playlist_check( ! is_wp_error( $retry ) && 3 === $retry['unavailable'], 'Retry a
 $mode = 'metadata-error'; $job = BSC_TV_Music_Playlist::start( $url, 'morning' ); $job = BSC_TV_Music_Playlist::step( $job['token'], 0 );
 $unverified = array_filter( BSC_TV_Music::clips(), static function ( $clip ) { return 'ddddddddddd' === $clip['youtube_id']; } ); $unverified = reset( $unverified );
 playlist_check( $job['done'] && $job['warning'] && $unverified && 'unchecked' === $unverified['availability'] && 0 === $unverified['duration'] && ! BSC_TV_Music::approved( $unverified ), 'Metadata errors retain imported links as inactive unverified references' );
+$mode = 'metadata-retry'; $job = BSC_TV_Music_Playlist::start( $url, 'morning' ); $job = BSC_TV_Music_Playlist::step( $job['token'], 0 );
+$recovered = get_post_meta( $unverified['id'], BSC_TV_Music::META, true );
+playlist_check( 0 === $job['created'] && 240 === $recovered['duration'] && 'Official uploader' === $recovered['channel'] && 'available' === $recovered['availability'], 'Reimporting after a metadata outage completes an existing reference instead of leaving it unusable' );
+playlist_check( $recovered['artist'] === $unverified['artist'] && $recovered['title'] === $unverified['title'] && ! $recovered['active'] && 'pending' === $recovered['rights'], 'Metadata recovery preserves editorial titles and still requires clip validation' );
 $mode = 'cycle'; $job = BSC_TV_Music_Playlist::start( $url, 'morning' ); $job = BSC_TV_Music_Playlist::step( $job['token'], 0 ); $job = BSC_TV_Music_Playlist::step( $job['token'], 1 );
 playlist_check( $job['done'] && $job['warning'] && 2 === $job['step'], 'Repeated page tokens stop instead of looping indefinitely' );
 $mode = 'empty'; $job = BSC_TV_Music_Playlist::start( $url, 'morning' ); $before = count( $requests ); $job = BSC_TV_Music_Playlist::step( $job['token'], 0 );
