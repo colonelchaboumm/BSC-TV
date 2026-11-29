@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.30.1 · Émissions complètes sur France** : durée minimale automatique de cinq minutes par défaut sur l’antenne française, réglable dans **2 · Le live Français**. La diversité des sources ne peut plus réintroduire des Shorts. Les anciennes réservations automatiques trop courtes sont remplacées sans couper l’émission en cours ni déplacer les horaires fixes. L’import recherche des archives complètes lorsqu’une source ne fournit que des formats courts ; il reste quotidien. [Réglages et exceptions](STATIONS.md#durée-des-émissions-françaises).
+
 **1.30.0 · Grille du jour par chaîne** : nouveau widget Elementor avec une ligne World et une ligne France, logos fixes à gauche, horaires communs et tous les programmes connus de la journée. Émissions en cours, directs, musiques, images et liens BSC BDD suivent les grilles des deux antennes. Couleurs, dimensions, liens et typographies sont personnalisables. [Utilisation et réglages](DAILY_GRID.md).
 
 **1.29.0 · Fiabilité et fluidité** : réparation des grilles saturées, catalogue équilibré entre sources World et France, préférence réglable pour les émissions de cinq minutes ou plus, imports sans réécritures inutiles et bilans Infomaniak fondés sur les contrôles réels. Les widgets gèrent les connexions bloquées, les onglets masqués et les remplacements Elementor. L'import lourd reste limité à un passage quotidien. [Audit, corrections, validation et limites](AUDIT_1.29.0.md).

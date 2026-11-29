@@ -64,6 +64,7 @@ final class BSC_TV_Player_Schedule {
 		$signature = array( 'mixed-v2-continuity', $selection, $settings['recent'], $settings['repeat_hours'], $settings['timezone'] ?? 'UTC' );
 		if ( ! empty( $settings['max_channel_streak'] ) ) { $signature[] = array( 'channel-streak-v1', $settings['max_channel_streak'] ); }
 		if ( ! empty( $settings['prefer_full_programmes'] ) ) { $signature[] = 'prefer-full-programmes-v1'; }
+		if ( BSC_TV_Player::minimum_programme_seconds( $settings ) ) { $signature[] = array( 'minimum-programme-v1', BSC_TV_Player::minimum_programme_seconds( $settings ) ); }
 		// An untouched, disabled music module must preserve pre-existing automatic choices.
 		if ( ! empty( $settings['music']['enabled'] ) || $has_music ) { $signature[] = array( 'random-music-v3-animations', $settings['music'] ?? array() ); }
 		return hash( 'sha256', json_encode( $signature ) );
@@ -89,6 +90,7 @@ final class BSC_TV_Player_Schedule {
 
 	/** Pure automatic fill. A catalogue change may refresh only the tail after the last manual choice. */
 	public static function replenish( $state, $pool, $settings, $now, $force = false ) {
+		$state = BSC_TV_Player_Recovery::repair( $state, $pool, $now, $settings );
 		if ( ! $force && ! self::needs_refresh( $state, $pool, $settings, $now ) ) { return $state; }
 		$source = self::signature( $pool, $settings );
 		if ( ( $state['plan_source'] ?? '' ) !== $source && ! self::protected_clock( $state, $settings, $now ) ) {

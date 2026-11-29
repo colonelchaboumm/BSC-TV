@@ -25,6 +25,20 @@ Depuis **1.29.0**, le catalogue recherche les sources françaises derrière les 
 
 Chaque antenne conserve ses choix aléatoires, délais de rediffusion, historique, directs prioritaires et modifications manuelles. Un direct français interrompt la grille française et conserve la priorité jusqu’à sa fin confirmée. La reprise rejoint l’heure initialement prévue de cette grille, sans décaler l’autre antenne.
 
+## Durée des émissions françaises
+
+Depuis **1.30.1**, **2 · Le live Français → Réglages du lecteur 24/7 → Durée minimale des émissions automatiques** vaut **5 minutes**, y compris pour une installation existante. World conserve un minimum de zéro. Chaque antenne peut régler sa durée de 0 à 120 minutes ; zéro retire cette contrainte.
+
+Les Shorts et autres vidéos trop courtes restent dans le catalogue, mais ne participent plus au tirage automatique français. Ni la limite de programmes consécutifs d’une source ni le délai de rediffusion ne peuvent lever ce minimum. Les vrais directs, clips musicaux et réservations manuelles restent possibles. Un programme déjà en cours se termine normalement.
+
+Au premier contrôle de la grille après mise à jour, les anciennes réservations automatiques trop courtes sont retirées et les espaces sont remplis par des émissions éligibles. Les émissions longues et horaires fixes conservés ne sont pas déplacés, y compris pendant un direct. Une courte fenêtre avant un horaire fixe ne déclenche pas une nouvelle émission qui serait coupée au bout d’une minute. Après un live, la reprise rejoint toujours la grille initiale à son heure courante.
+
+Le diagnostic de diversité compte les replays utilisables pour la rotation et explique les sources qui ne proposent que des vidéos trop courtes. S’il n’existe aucune émission éligible, le plugin le signale : il ne réactive pas les Shorts pour remplir la grille. Ajoutez des émissions longues, ajustez les sources ou modifiez le minimum.
+
+Lorsque l’enrichissement des archives est activé, le passage quotidien Infomaniak cherche jusqu’à douze mois d’archives tant qu’il n’a pas huit références complètes distinctes pour une source. Les Shorts et doublons ne raccourcissent plus cette recherche. Aucun nouvel import ni événement WP-Cron n’est ajouté. Le minimum et les droits de diffusion des clips musicaux sont indépendants de ce réglage.
+
+Validation 1.30.1 : 30 suites, 1 447 contrôles réussis et syntaxe de 75 fichiers vérifiée. Les régressions de durée couvrent les catalogues de Shorts, les délais de rediffusion, les choix manuels, la réparation des grilles après live, les réservations futures, le formulaire WordPress et l’enrichissement paginé des archives. Les tests utilisent une base WordPress jetable et des plateformes simulées.
+
 ## Hip-hop et rap français des années 90
 
 La bibliothèque de la chaîne 2 démarre vide : les clips et validations existants restent sur la chaîne 1. Les quatre tranches de la chaîne 2 sont personnalisables :

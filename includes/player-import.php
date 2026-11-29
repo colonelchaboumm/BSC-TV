@@ -41,6 +41,30 @@ final class BSC_TV_Player_Import {
 		return $month->setDate( (int) $month->format( 'Y' ), (int) $month->format( 'n' ), min( (int) $date->format( 'j' ), (int) $month->format( 't' ) ) )->getTimestamp();
 	}
 
+	/** Shorts must not make a source look stocked with full programmes. No API work. */
+	public static function inventory( $channels ) {
+		if ( ! $channels ) { return array(); }
+		$inventory = array(); $pool = array();
+		foreach ( array( 'main', 'fr' ) as $station ) {
+			BSC_TV_Stations::run( $station, static function () use ( $station, $channels, &$inventory, &$pool ) {
+				$settings = BSC_TV_Player::settings();
+				$minimum = max( BSC_TV_Player::minimum_programme_seconds( $settings ), ! empty( $settings['prefer_full_programmes'] ) ? 5 * MINUTE_IN_SECONDS : 0 );
+				foreach ( $channels as $id => $channel ) {
+					if ( 'fr' === $station && ! BSC_TV_Stations::allows_channel( $id, $channel['data'] ) ) { continue; }
+					$inventory[ $id ] = array( 'minimum_duration' => max( $minimum, $inventory[ $id ]['minimum_duration'] ?? 0 ), 'usable_keys' => array() );
+				}
+				$pool += BSC_TV_Player::media();
+			} );
+		}
+		$now = time();
+		foreach ( $pool as $key => $media ) {
+			$id = $media['channel_id'];
+			if ( ! empty( $media['music'] ) || ! isset( $inventory[ $id ] ) || $media['duration'] < $inventory[ $id ]['minimum_duration'] || $media['published_at'] > $now || count( $inventory[ $id ]['usable_keys'] ) >= 8 ) { continue; }
+			$inventory[ $id ]['usable_keys'][ $key ] = true;
+		}
+		return $inventory;
+	}
+
 	/** Include nonpublic and password-protected posts so an import cannot recreate an excluded video. */
 	public static function index() {
 		$index = array();
@@ -103,18 +127,19 @@ final class BSC_TV_Player_Import {
 			$now = time();
 			if ( empty( $state['pending'] ) ) {
 				$state = array( 'since' => self::since( $now ), 'until' => $now, 'checked_at' => $now, 'pending' => array(), 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'errors' => 0, 'total' => count( $channels ) );
-				$counts = array_count_values( array_column( array_filter( BSC_TV_Player::media(), static function ( $media ) { return empty( $media['music'] ); } ), 'channel_id' ) );
+				$inventory = self::inventory( $channels );
+				$counts = array_map( static function ( $source ) { return count( $source['usable_keys'] ); }, $inventory );
 				$enrich_archives = BSC_TV_Player::settings()['enrich_archives'];
 				uksort( $channels, static function ( $a, $b ) use ( $counts ) { return ( $counts[ $a ] ?? 0 ) <=> ( $counts[ $b ] ?? 0 ) ?: $a <=> $b; } );
 				foreach ( $channels as $id => $channel ) {
 					$enrich = $enrich_archives && ( $counts[ $id ] ?? 0 ) < 8;
-					$state['pending'][ $id ] = array( 'key' => $channel['key'], 'cursor' => '', 'pages' => 0, 'attempts' => 0, 'seen' => array(), 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'since' => $enrich ? self::since( $now, 12 ) : $state['since'], 'usable_before' => $counts[ $id ] ?? 0 );
+					$state['pending'][ $id ] = array( 'key' => $channel['key'], 'cursor' => '', 'pages' => 0, 'attempts' => 0, 'seen' => array(), 'created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'since' => $enrich ? self::since( $now, 12 ) : $state['since'], 'usable_before' => $counts[ $id ] ?? 0 ) + $inventory[ $id ];
 				}
 				update_option( self::STATE, $state, false );
 			}
 			if ( $state['pending'] ) {
 				$id = array_key_first( $state['pending'] );
-				$job = $state['pending'][ $id ] + array( 'unchanged' => 0 );
+				$job = $state['pending'][ $id ] + array( 'unchanged' => 0, 'usable_keys' => array(), 'minimum_duration' => 5 * MINUTE_IN_SECONDS );
 				if ( ! isset( $channels[ $id ] ) || $channels[ $id ]['key'] !== $job['key'] ) {
 					unset( $state['pending'][ $id ] );
 				} else {
@@ -130,6 +155,7 @@ final class BSC_TV_Player_Import {
 							if ( is_wp_error( $result ) ) { $error = $result->get_error_message(); break; }
 							++$state[ $result ];
 							++$job[ $result ];
+							if ( in_array( $result, array( 'created', 'updated', 'unchanged' ), true ) && $event['duration'] >= $job['minimum_duration'] && count( $job['usable_keys'] ) < 8 ) { $job['usable_keys'][ BSC_TV_Player::resource_key( BSC_TV_Player::resource( $event['url'] ) ) ] = true; }
 							$changed = $changed || in_array( $result, array( 'created', 'updated' ), true );
 						}
 					}
@@ -138,7 +164,7 @@ final class BSC_TV_Player_Import {
 						else { $state['pending'][ $id ] = $job; }
 					} else {
 						++$job['pages'];
-						if ( max( $job['usable_before'] ?? 0, $job['created'] + $job['updated'] + $job['unchanged'] ) >= 8 ) { $job['since'] = $state['since']; }
+						if ( count( $job['usable_keys'] ) >= 8 ) { $job['since'] = $state['since']; }
 						$cursor = $page['cursor'];
 						if ( $cursor && ( isset( $job['seen'][ $cursor ] ) || $job['pages'] >= self::MAX_PAGES ) ) { $error = 'Import partiel : pagination répétée ou limite de 100 pages atteinte.'; ++$state['errors']; $cursor = ''; }
 						if ( $cursor ) {

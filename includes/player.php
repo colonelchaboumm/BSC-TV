@@ -47,6 +47,7 @@ final class BSC_TV_Player {
 			'tolerance' => max( 3, min( 30, (int) ( $input['tolerance'] ?? 8 ) ) ),
 			'max_channel_streak' => max( 0, min( 10, (int) ( $input['max_channel_streak'] ?? 3 ) ) ),
 			'prefer_full_programmes' => ! array_key_exists( 'prefer_full_programmes', $input ) || ! empty( $input['prefer_full_programmes'] ),
+			'minimum_programme_minutes' => max( 0, min( 120, (int) ( $input['minimum_programme_minutes'] ?? ( 'fr' === BSC_TV_Stations::current() ? 5 : 0 ) ) ) ),
 			'enrich_archives' => ! array_key_exists( 'enrich_archives', $input ) || ! empty( $input['enrich_archives'] ),
 			'timezone' => wp_timezone_string(),
 			'music' => class_exists( 'BSC_TV_Music' ) ? BSC_TV_Music::settings() : array(),
@@ -347,11 +348,26 @@ final class BSC_TV_Player {
 		return 5;
 	}
 
+	/** Minimum duration applies to automatic beer programmes, never musical interludes. */
+	public static function minimum_programme_seconds( $settings ) {
+		return max( 0, min( 120, (int) ( $settings['minimum_programme_minutes'] ?? 0 ) ) ) * MINUTE_IN_SECONDS;
+	}
+
+	public static function automatic_programme( $media, $settings ) {
+		return empty( $media['music'] ) && $media['duration'] >= self::minimum_programme_seconds( $settings );
+	}
+
+	/** Explicit editorial reservations and manual priorities can still use short formats. */
+	public static function slot_allowed( $row, $media, $settings, $manual = array() ) {
+		return ! empty( $media['music'] ) || ! empty( $row['music'] ) || ( $row['fixed'] ?? true ) || in_array( $media['show_id'], $manual, true ) || ( self::automatic_programme( $media, $settings ) && $row['end'] - $row['start'] >= self::minimum_programme_seconds( $settings ) );
+	}
+
 	/** Pure selection; forecast and transitions use exactly the same rules. */
 	public static function select( $pool, $state, $settings, $now ) {
 		$candidates = array();
 		foreach ( $pool as $key => $media ) {
 			if ( ! empty( $media['music'] ) ) { continue; }
+			if ( ! self::automatic_programme( $media, $settings ) && ! in_array( $media['show_id'], $state['manual'] ?? array(), true ) ) { continue; }
 			$last = $state['history'][ $key ]['end'] ?? 0;
 			$available = max( $media['published_at'], $last ? $last + (int) ( $settings['repeat_hours'] * HOUR_IN_SECONDS ) : 0 );
 			$candidates[] = $media + array( 'available' => max( $now, $available ), 'last' => $last );
@@ -442,6 +458,7 @@ final class BSC_TV_Player {
 				continue;
 			}
 			$media = $pool[ $row['key'] ];
+			if ( ! self::slot_allowed( $row, $media, $settings, $state['manual'] ?? array() ) ) { continue; }
 			if ( ! empty( $row['music'] ) ) { $media['music'] = $row['music']; $media['duration'] = $row['end'] - $row['start']; }
 			$fixed = $row['fixed'] ?? true;
 			$last = $state['history'][ $row['key'] ]['end'] ?? 0;

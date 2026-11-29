@@ -42,7 +42,7 @@ final class BSC_TV_Player_Live {
 
 	/** Join a saved slot at its original offset. Skipped slots are never logged as broadcast. */
 	public static function seek( $state, $pool, $settings, $now, $resume = false ) {
-		$state['plan'] = array_values( array_filter( $state['plan'] ?? array(), static function ( $row ) use ( $pool, $now ) { return isset( $pool[ $row['key'] ] ) && $row['end'] > $now; } ) );
+		$state['plan'] = array_values( array_filter( $state['plan'] ?? array(), static function ( $row ) use ( $pool, $now, $settings, $state ) { return isset( $pool[ $row['key'] ] ) && $row['end'] > $now && BSC_TV_Player::slot_allowed( $row, $pool[ $row['key'] ], $settings, $state['manual'] ?? array() ); } ) );
 		$vod = $state['vod'] ?? null;
 		if ( $vod && isset( $pool[ $vod['key'] ] ) && $vod['end'] > $now ) {
 			if ( $resume && $vod['start'] <= $now ) { BSC_TV_Player::log_slot( $state, $vod, $now ); }
@@ -72,7 +72,7 @@ final class BSC_TV_Player_Live {
 
 	public static function advance( $state, $pool, $lives, $settings, $now ) {
 		$state += array( 'vod' => null, 'live' => null, 'standby' => null, 'paused_at' => 0, 'history' => array(), 'manual' => array(), 'plan' => array(), 'premiered' => array() );
-		$state = BSC_TV_Player_Recovery::repair( $state, $pool, $now );
+		$state = BSC_TV_Player_Recovery::repair( $state, $pool, $now, $settings );
 		$state['live_wait_done'] = array_slice( array_filter( $state['live_wait_done'] ?? array(), static function ( $at ) use ( $now ) { return $at >= $now - 8 * DAY_IN_SECONDS; } ), -500, null, true );
 		$state['live_finished'] = array_slice( array_filter( $state['live_finished'] ?? array(), static function ( $at ) use ( $now ) { return $at >= $now - 8 * DAY_IN_SECONDS; } ), -500, null, true );
 		$was_overlay = $state['live'] || $state['standby'];
