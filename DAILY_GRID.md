@@ -1,4 +1,4 @@
-# Grille du jour par chaîne · 1.30.0
+# Grille du jour par chaîne · 1.30.2
 
 Dans Elementor, ajouter **BSC TV — Grille du jour par chaîne**. Par défaut, le widget affiche une ligne **Brewers Television World** et une ligne **Brewers Television France**, leurs logos à gauche et leurs émissions sur un axe horaire commun. Le widget **Programme du jour** en liste reste disponible séparément.
 
@@ -7,16 +7,18 @@ La grille reprend les horloges de **BSC TV → 1 · Le live Monde** et **2 · Le
 ## Affichage et navigation
 
 - **Chaînes à afficher** : World et France, World seulement ou France seulement. Les lignes représentent les deux antennes BSC, pas les chaînes YouTube ou Twitch sources.
-- **Maintenant** fait défiler la grille jusqu’à l’heure courante. Les logos restent visibles à gauche. Sur mobile, faire défiler horizontalement ou utiliser le clavier dans la grille.
+- Les flèches **Programmes précédents / Programmes suivants** font défiler la grille horizontalement d’un écran de programmes. Une barre horizontale permet aussi d’atteindre directement une autre heure ; sur mobile, utiliser le geste tactile. Les flèches se désactivent aux deux extrémités.
+- **Maintenant** fait défiler la grille jusqu’à l’heure courante. Les logos restent visibles à gauche. Le clavier permet aussi de parcourir la grille.
+- Depuis **1.30.2**, la grille garde sa largeur de journée complète même dans un conteneur Elementor étroit. Une heure occupe 720 pixels par défaut, ce qui réserve 360 pixels à une émission de trente minutes. Les cases suivent leurs horaires sans écraser toute la journée dans la largeur de la page.
 - La journée va de minuit au minuit suivant dans le fuseau WordPress. Les changements d’heure donnent donc un axe de 23 ou 25 heures. Les horaires répétés portent une date et un fuseau dans leur infobulle.
 - L’émission en cours est mise en évidence ; un vrai direct confirmé reçoit le badge LIVE. Sa fin reste inconnue tant qu’il est en direct. Les émissions suivantes gardent leurs horaires de grille et peuvent être interrompues jusqu’à sa fin.
 - Les images disponibles et les créateurs sont affichés. Une fiche BSC BDD publique associée reste cliquable séparément du lien de lecture de l’émission.
 
 ## Personnalisation Elementor
 
-Les réglages permettent de masquer les programmes déjà diffusés, la musique, les images, les créateurs, la date ou le repère Maintenant. Changer les logos et les pages de lecture de chaque antenne ; choisir le lien des émissions vers la page du live, la plateforme d’origine ou aucun lien.
+Les réglages permettent de masquer les programmes déjà diffusés, la musique, les images, les créateurs, la date, le repère Maintenant ou les flèches de navigation. Changer les logos et les pages de lecture de chaque antenne ; choisir le lien des émissions vers la page du live, la plateforme d’origine ou aucun lien.
 
-Dans **Style**, régler les couleurs des fonds, textes, horaires, contours, directs et musiques ; la largeur d’une heure, la colonne des chaînes, les logos, la hauteur et l’espacement des lignes ; les arrondis, marges, bordures, ombres, typographies et états du bouton Maintenant. Les dimensions disposent de réglages par taille d’écran.
+Dans **Style**, régler les couleurs des fonds, textes, horaires, contours, directs et musiques ; la largeur d’une heure (jusqu’à 1 440 pixels), la colonne des chaînes, les logos, la hauteur et l’espacement des lignes ; les arrondis, marges, bordures, ombres et typographies. Le bouton Maintenant et les flèches possèdent leurs couleurs, fonds, contours et états de survol, focus et désactivation. Les dimensions disposent de réglages par taille d’écran. Une largeur horaire déjà enregistrée dans Elementor conserve votre choix ; augmentez-la si vous souhaitez de plus grandes cases.
 
 Hors Elementor :
 
@@ -36,4 +38,4 @@ Le rafraîchissement s’arrête lorsque le widget est hors écran, l’onglet m
 
 `tests/daily-grid-integration.php` vérifie les horloges World/France, le rendu public WordPress/Elementor, les options, les liens BSC BDD, la géométrie des changements d’heure, le schéma REST et l’absence de collecte. `tests/daily-grid-browser.mjs` vérifie le rafraîchissement et le cycle de vie dans un DOM simulé. Les tests réels Chrome sont réalisés sur une page locale et un profil isolé, sans action sur le site en production.
 
-Validation de la livraison : 30 suites, 1 407 contrôles réussis, dont 62 pour l’intégration de cette grille et 33 pour son script ; syntaxe de 73 fichiers vérifiée. Chrome réel : 20 contrôles réussis à 390 et 1 280 pixels, avec défilement, logos fixes, focus, actualisation et suppression du widget. Environnement local : PHP 8.4.12, WordPress 7.1.4, Elementor 4.3.6, Node 24.22.3. Une dépréciation PHP 8.4 préexistante dans Elementor est indépendante du widget. L’installation sur le site de production reste à effectuer.
+Validation 1.30.2 : 30 suites, 1 460 contrôles réussis, dont 66 pour l’intégration de cette grille et 42 pour son script ; syntaxe de 75 fichiers vérifiée. Chrome réel : 26 contrôles réussis à 390 et 1 280 pixels, incluant les flèches, la largeur des cases dans un conteneur Elementor, les logos fixes, le focus, l’actualisation et la suppression du widget. Environnement local : PHP 8.4.12, WordPress 7.1.4, Elementor 4.3.6, Node 24.22.3. Une dépréciation PHP 8.4 préexistante dans Elementor est indépendante du widget. L’installation de cette version sur le site de production reste à effectuer.

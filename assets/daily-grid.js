@@ -54,6 +54,25 @@
 		const left = Math.max(0, Math.min(scroll.scrollWidth - scroll.clientWidth, ratio * track.getBoundingClientRect().width - viewportWidth / 3));
 		const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 		if (scroll.scrollTo) scroll.scrollTo({ left, behavior }); else scroll.scrollLeft = left;
+		updateNavigation(state);
+	}
+	function updateNavigation(state) {
+		const scroll = state.content.querySelector('.bsc-daily-grid__scroll');
+		const maximum = scroll ? Math.max(0, scroll.scrollWidth - scroll.clientWidth) : 0;
+		const previous = state.root.querySelector('[data-grid-prev]');
+		const next = state.root.querySelector('[data-grid-next]');
+		if (previous) previous.disabled = !scroll || scroll.scrollLeft <= 1;
+		if (next) next.disabled = !scroll || scroll.scrollLeft >= maximum - 1;
+	}
+	function scrollPage(state, direction) {
+		const scroll = state.content.querySelector('.bsc-daily-grid__scroll');
+		if (!scroll) return;
+		const station = state.content.querySelector('.bsc-daily-grid__station');
+		const width = Math.max(120, (scroll.clientWidth - (station?.getBoundingClientRect().width || 0)) * .85);
+		const left = Math.max(0, Math.min(scroll.scrollWidth - scroll.clientWidth, scroll.scrollLeft + direction * width));
+		const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+		if (scroll.scrollTo) scroll.scrollTo({ left, behavior }); else scroll.scrollLeft = left;
+		updateNavigation(state);
 	}
 	function stop(state) {
 		window.clearTimeout(state.timer);
@@ -67,7 +86,9 @@
 		stop(state);
 		window.clearTimeout(state.focusTimer);
 		state.observer?.disconnect();
+		state.resizeObserver?.disconnect();
 		root.removeEventListener('click', state.click);
+		root.removeEventListener('scroll', state.scroll, true);
 		root.removeEventListener('error', hideBrokenImage, true);
 		state.content.removeEventListener('focusout', state.focusout);
 		state.pending = null;
@@ -102,6 +123,7 @@
 		state.serverAt = data.receivedAt;
 		state.poll = pollDelay(data.poll_after);
 		updateNow(state);
+		updateNavigation(state);
 	}
 	async function refresh(state) {
 		if (!state.root.isConnected) { dispose(state.root); return; }
@@ -142,16 +164,26 @@
 		const state = { root, content, url, status: root.querySelector('[data-grid-status]'), visible: !window.IntersectionObserver, disposed: false, loading: false, lastRequest: -Infinity, lastHtml: content.innerHTML, poll: pollDelay(root.dataset.gridPoll), serverTime: number(root.dataset.gridNow) || Date.now() / 1000, serverAt: now(), pending: null };
 		widgets.set(root, state);
 		active.add(root);
-		state.click = event => { if (event.target.closest?.('[data-grid-jump]')) jumpToNow(state); };
+		state.click = event => {
+			const jump = event.target.closest?.('[data-grid-jump]');
+			const button = event.target.closest?.('[data-grid-direction]');
+			if ((jump || button) && state.pending && !hasFocus(state)) applyData(state, state.pending);
+			if (jump) jumpToNow(state);
+			if (button && !button.disabled) scrollPage(state, button.dataset.gridDirection === 'next' ? 1 : -1);
+		};
+		state.scroll = event => { if (event.target.matches?.('.bsc-daily-grid__scroll')) updateNavigation(state); };
 		state.focusout = () => {
 			window.clearTimeout(state.focusTimer);
 			state.focusTimer = window.setTimeout(() => { if (isAvailable(state) && state.pending && !hasFocus(state)) applyData(state, state.pending); }, 0);
 		};
 		root.addEventListener('click', state.click);
+		root.addEventListener('scroll', state.scroll, true);
 		root.addEventListener('error', hideBrokenImage, true);
 		content.addEventListener('focusout', state.focusout);
 		hideBrokenImages(state);
 		updateNow(state);
+		updateNavigation(state);
+		if (window.ResizeObserver) { state.resizeObserver = new window.ResizeObserver(() => updateNavigation(state)); state.resizeObserver.observe(root); }
 		if (window.IntersectionObserver) {
 			state.observer = new window.IntersectionObserver(entries => {
 				if (!root.isConnected) { dispose(root); return; }
@@ -177,6 +209,7 @@
 		window.addEventListener('elementor/frontend/init', bindElementor);
 		window.jQuery?.(window).on('elementor/frontend/init.bscDailyGrid', bindElementor);
 		document.addEventListener('visibilitychange', () => { cleanup(); bindElementor(); for (const root of active) resume(widgets.get(root)); });
+		window.addEventListener('resize', () => { for (const root of active) updateNavigation(widgets.get(root)); });
 		if (window.MutationObserver) {
 			new window.MutationObserver(records => {
 				cleanup();
@@ -187,7 +220,7 @@
 			cleanup();
 			bindElementor();
 			if (!window.MutationObserver) scan(document);
-			if (!document.hidden) for (const root of active) { const state = widgets.get(root); if (state.visible) updateNow(state); }
+			if (!document.hidden) for (const root of active) { const state = widgets.get(root); if (state.visible) { updateNow(state); updateNavigation(state); } }
 		}, 15000);
 	}
 	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();

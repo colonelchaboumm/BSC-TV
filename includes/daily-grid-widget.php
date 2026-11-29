@@ -40,6 +40,7 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 			'show_creators' => 'Afficher les créateurs et leurs fiches BSC BDD',
 			'show_date' => 'Afficher la date et le fuseau du site',
 			'show_now' => 'Afficher le repère et le bouton Maintenant',
+			'show_navigation' => 'Afficher les flèches de défilement horizontal',
 		) as $name => $label ) {
 			$this->add_control( $name, array( 'label' => $label, 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes' ) );
 		}
@@ -54,7 +55,7 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 		$this->add_control( 'fr_watch_url', array( 'label' => 'Page du live France', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => $france['url'] ), 'condition' => array( 'link_mode' => 'watch', 'station' => array( 'both', 'fr' ) ) ) );
 		$this->add_control( 'world_logo', array( 'label' => 'Logo World', 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $world['logo'] ), 'condition' => array( 'station' => array( 'both', 'main' ) ) ) );
 		$this->add_control( 'fr_logo', array( 'label' => 'Logo France', 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $france['logo'] ), 'condition' => array( 'station' => array( 'both', 'fr' ) ) ) );
-		$this->add_control( 'grid_help', array( 'type' => Controls_Manager::RAW_HTML, 'raw' => 'Chaque ligne suit la programmation de sa chaîne dans BSC TV → Le live. La grille affiche la journée dans le fuseau du site et se met à jour automatiquement.', 'content_classes' => 'elementor-panel-alert elementor-panel-alert-info' ) );
+		$this->add_control( 'grid_help', array( 'type' => Controls_Manager::RAW_HTML, 'raw' => 'Chaque ligne suit la programmation de sa chaîne dans BSC TV → Le live. Utilisez les flèches ou faites défiler horizontalement pour parcourir la journée. Dans Style → Dimensions et contours, augmentez la largeur d’une heure pour agrandir les programmes.', 'content_classes' => 'elementor-panel-alert elementor-panel-alert-info' ) );
 		$this->end_controls_section();
 
 		$this->start_controls_section( 'grid_colors', array( 'label' => 'Couleurs de la grille', 'tab' => Controls_Manager::TAB_STYLE ) );
@@ -76,7 +77,7 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 		$this->start_controls_section( 'grid_layout', array( 'label' => 'Dimensions et contours', 'tab' => Controls_Manager::TAB_STYLE ) );
 		foreach ( array(
 			'label_width' => array( 'Largeur de la colonne des chaînes', 80, 260 ),
-			'hour_width' => array( 'Largeur d’une heure', 60, 300 ),
+			'hour_width' => array( 'Largeur d’une heure', 120, 1440 ),
 			'row_height' => array( 'Hauteur d’une ligne', 90, 300 ),
 			'logo_size' => array( 'Taille des logos', 24, 120 ),
 			'row_gap' => array( 'Espace entre les chaînes', 0, 48 ),
@@ -104,6 +105,7 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 		$this->end_controls_section();
 
 		$this->bsc_button_style( 'grid_jump', 'Bouton Maintenant', $root . ' .bsc-daily-grid__jump', '--grid-jump' );
+		$this->bsc_button_style( 'grid_nav', 'Flèches de défilement', $root . ' .bsc-daily-grid__nav-button', '--grid-nav', true );
 
 		$this->start_controls_section( 'grid_typography', array( 'label' => 'Typographies', 'tab' => Controls_Manager::TAB_STYLE ) );
 		foreach ( array( 'heading' => 'Titre du widget', 'date' => 'Date et fuseau', 'title' => 'Titres des émissions', 'times' => 'Horaires des émissions', 'station-name' => 'Noms des chaînes', 'creator' => 'Créateurs', 'badge' => 'Badges', 'jump' => 'Bouton Maintenant' ) as $name => $label ) {
