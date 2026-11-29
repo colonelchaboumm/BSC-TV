@@ -15,6 +15,8 @@ Chaque écran d’antenne affiche un bandeau avec son numéro, son nom, un repè
 
 ## Préparer la chaîne française
 
+Depuis **1.29.0**, le catalogue recherche les sources françaises derrière les grandes séries d'archives World, avec un scan local borné et une sélection équilibrée par source. L'option de préférence pour les émissions d'au moins cinq minutes et la réparation des trous proches s'appliquent séparément sur les deux antennes. Les formats courts et choix manuels restent possibles. Voir [l'audit](AUDIT_1.29.0.md) pour les plafonds et la validation.
+
 1. Ouvrir **2 · Le live Français → Choisir les sources des émissions françaises**. Sans sélection manuelle, les sources dont la langue est déclarée `fr`, `fr-FR`, `fr_CA`, `Français`, `French`, `fra` ou `fre` sont utilisées. Le pays France seul ne suffit pas.
 2. Vérifier les sources et enregistrer leur sélection pour garder un choix explicite. Une source dont la langue n’est pas renseignée peut être sélectionnée après vérification de ses émissions françaises. **Revenir à la sélection automatique par langue** réactive le suivi automatique des nouvelles sources francophones.
 3. Les émissions et événements explicitement déclarés dans une autre langue sont exclus. En l’absence de langue pour l’émission, la déclaration de sa source sélectionnée est utilisée. Le plugin ne fait pas d’analyse audio pour vérifier la langue. Les brouillons, vidéos non intégrables ou soumises à une limite d’âge restent exclus.
