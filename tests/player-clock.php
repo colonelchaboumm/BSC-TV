@@ -239,4 +239,20 @@ $live_log = BSC_TV_Player::advance( $mixed_state, $mixed_pool, array( $live1['ke
 $live_log = BSC_TV_Player::advance( $live_log, $mixed_pool, array(), $mixed_settings, $now + 200 );
 $logged_lives = array_values( array_filter( $live_log['aired'], static function ( $row ) { return ! empty( $row['live'] ); } ) );
 tv_check( 1 === count( $logged_lives ) && $logged_lives[0]['start'] === $now + 100 && $logged_lives[0]['end'] === $now + 200, 'A real live is recorded once with its actual antenna interval' );
+// Short previews stay available, while full programmes lead the normal TV selection.
+$full = tv_media( 8001, 'long-source', $now - 1000, 1800 );
+$short = tv_media( 8002, 'short-source', $now - 1000, 26 );
+$duration_pool = array( $full['key'] => $full, $short['key'] => $short );
+$duration_settings = $zero_cooldown + array( 'prefer_full_programmes' => true, 'max_channel_streak' => 3 );
+$duration_state = array( 'last_channel' => 'channel:8001', 'channel_streak' => 2, 'aired' => array( array( 'key' => $full['key'], 'channel_id' => 8001, 'start' => $now - 7200, 'end' => $now ) ) );
+tv_check( 8001 === BSC_TV_Player::select( $duration_pool, $duration_state, $duration_settings, $now )['show_id'], 'An available full programme is preferred to a short preview without deleting the short' );
+$duration_state['channel_streak'] = 3;
+tv_check( 8002 === BSC_TV_Player::select( $duration_pool, $duration_state, $duration_settings, $now )['show_id'], 'A lone full-programme source still yields to another channel at the configured variety limit' );
+$duration_state['channel_streak'] = 0; $duration_state['manual'] = array( 8002 );
+tv_check( 8002 === BSC_TV_Player::select( $duration_pool, $duration_state, $duration_settings, $now )['show_id'], 'An explicit short programme choice overrides the full-programme preference' );
+unset( $duration_state['manual'] ); $duration_settings['prefer_full_programmes'] = false;
+tv_check( 8002 === BSC_TV_Player::select( $duration_pool, $duration_state, $duration_settings, $now )['show_id'], 'Disabling the preference restores ordinary airtime-balanced selection' );
+$duration_settings['prefer_full_programmes'] = true; $duration_pool[ $full['key'] ]['published_at'] = $now + 100;
+tv_check( 8002 === BSC_TV_Player::select( $duration_pool, $duration_state, $duration_settings, $now )['show_id'], 'The preference never waits for a full programme that is not yet available' );
+tv_check( 8002 === BSC_TV_Player::select( array( $short['key'] => $short ), array(), $duration_settings, $now )['show_id'], 'A short-only catalogue remains playable' );
 echo "OK {$checks} player clock and schedule checks.\n";

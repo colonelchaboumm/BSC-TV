@@ -8,6 +8,9 @@ require_once __DIR__ . '/player-recovery.php';
 
 /** A shared clock and references to existing shows. No video collection or storage. */
 final class BSC_TV_Player {
+	const CATALOGUE_LIMIT = 1000;
+	const CATALOGUE_SCAN_LIMIT = 10000;
+	const CATALOGUE_BATCH = 500;
 	const SETTINGS = 'bsc_tv_player_settings';
 	const STATE = 'bsc_tv_player_clock';
 	const MEDIA = '_bsc_tv_player_media';
@@ -43,6 +46,7 @@ final class BSC_TV_Player {
 			'repeat_hours' => max( 0, min( 168, (float) ( $input['repeat_hours'] ?? 6 ) ) ),
 			'tolerance' => max( 3, min( 30, (int) ( $input['tolerance'] ?? 8 ) ) ),
 			'max_channel_streak' => max( 0, min( 10, (int) ( $input['max_channel_streak'] ?? 3 ) ) ),
+			'prefer_full_programmes' => ! array_key_exists( 'prefer_full_programmes', $input ) || ! empty( $input['prefer_full_programmes'] ),
 			'enrich_archives' => ! array_key_exists( 'enrich_archives', $input ) || ! empty( $input['enrich_archives'] ),
 			'timezone' => wp_timezone_string(),
 			'music' => class_exists( 'BSC_TV_Music' ) ? BSC_TV_Music::settings() : array(),
@@ -96,15 +100,27 @@ final class BSC_TV_Player {
 	}
 
 	/** Store official API flags without changing editorial content or creating a new show. */
-	public static function remember_access( $videos, $now ) {
-		if ( ! $videos ) { return; }
-		foreach ( get_posts( array( 'post_type' => BSC_TV_Content::SHOW, 'post_status' => array( 'publish', BSC_TV_Content::ARCHIVED ), 'posts_per_page' => 1000, 'has_password' => false, 'orderby' => 'modified', 'order' => 'DESC', 'update_post_term_cache' => false ) ) as $post ) {
+	public static function remember_access( $videos, $now, $unavailable_ids = array() ) {
+		if ( ! $videos && ! $unavailable_ids ) { return; }
+		$unavailable = array_fill_keys( $unavailable_ids, true );
+		$priority = array();
+		foreach ( BSC_TV_Stations::choices() as $station => $label ) { $priority += BSC_TV_Stations::run( $station, static function () { return self::catalogue_references(); } ); }
+		foreach ( self::catalogue_posts( array_keys( $priority ) ) as $post ) {
 			$data = BSC_TV_Content::data( $post->ID );
 			$media = (array) get_post_meta( $post->ID, self::MEDIA, true );
 			$resource = self::resource( ( $media['url'] ?? '' ) ?: ( $data['url'] ?? '' ) );
-			if ( ! $resource || 'youtube' !== $resource['platform'] || ! isset( $videos[ $resource['id'] ]['age_restricted'] ) ) { continue; }
-			$video = $videos[ $resource['id'] ];
-			update_post_meta( $post->ID, self::ACCESS, array( 'key' => self::resource_key( $resource ), 'age_restricted' => (bool) $video['age_restricted'], 'embeddable' => $video['embeddable'] ?? null, 'checked_at' => $now ) );
+			if ( ! $resource || 'youtube' !== $resource['platform'] ) { continue; }
+			$video = $videos[ $resource['id'] ] ?? array();
+			if ( ! isset( $unavailable[ $resource['id'] ] ) && ! isset( $video['age_restricted'] ) && ! isset( $video['available'] ) ) { continue; }
+			$key = self::resource_key( $resource );
+			$previous = (array) get_post_meta( $post->ID, self::ACCESS, true );
+			$access = ( $previous['key'] ?? '' ) === $key ? $previous : array();
+			if ( isset( $video['age_restricted'] ) ) { $access['age_restricted'] = (bool) $video['age_restricted']; }
+			if ( isset( $video['embeddable'] ) ) { $access['embeddable'] = (bool) $video['embeddable']; }
+			if ( isset( $unavailable[ $resource['id'] ] ) ) { $access['available'] = false; }
+			elseif ( isset( $video['available'] ) ) { $access['available'] = (bool) $video['available']; }
+			$access['key'] = $key; $access['checked_at'] = $now;
+			update_post_meta( $post->ID, self::ACCESS, $access );
 		}
 	}
 
@@ -148,9 +164,9 @@ final class BSC_TV_Player {
 		$blocked = array();
 		$manual_live = array();
 		$manual_upcoming = array();
+		$protected = self::catalogue_references(); $buckets = array(); $source_sizes = array(); $seen_resources = array();
 		// Only the existing catalogue is queried. Drafts, private and trash never participate.
-		$shows = get_posts( array( 'post_type' => BSC_TV_Content::SHOW, 'post_status' => array( 'publish', BSC_TV_Content::ARCHIVED ), 'has_password' => false, 'posts_per_page' => 1000, 'orderby' => 'modified', 'order' => 'DESC', 'update_post_term_cache' => false ) );
-		foreach ( $shows as $post ) {
+		foreach ( self::catalogue_posts( array_keys( $protected ) ) as $post ) {
 			$data = BSC_TV_Content::data( $post->ID );
 			if ( ! BSC_TV_Stations::allows_show( $data ) ) { continue; }
 			$media = (array) get_post_meta( $post->ID, self::MEDIA, true );
@@ -169,7 +185,8 @@ final class BSC_TV_Player {
 				$manual_restriction = ! empty( $media['age_restricted'] ) && ( $media['restriction_key'] ?? '' ) === $resource_key;
 				$age_restricted = $same_access ? ! empty( $access['age_restricted'] ) : ( $same_video && ! empty( $video['age_restricted'] ) );
 				$embedding_denied = $same_access && isset( $access['embeddable'] ) ? false === $access['embeddable'] : ( $same_video && false === ( $video['embeddable'] ?? null ) );
-				if ( $manual_restriction || $age_restricted || $embedding_denied ) { $blocked[ $resource_key ] = true; }
+				$unavailable = $same_access && false === ( $access['available'] ?? null );
+				if ( $manual_restriction || $age_restricted || $embedding_denied || $unavailable ) { $blocked[ $resource_key ] = true; }
 			}
 			$channel_id = (int) ( $data['channel_id'] ?? $data['origin_channel'] ?? 0 );
 			if ( ! isset( $channels[ $channel_id ] ) ) {
@@ -210,15 +227,47 @@ final class BSC_TV_Player {
 				continue;
 			}
 			$key = self::resource_key( $resource );
-			if ( isset( $pool[ $key ] ) ) {
+			if ( isset( $seen_resources[ $key ] ) ) {
 				continue;
 			}
+			$seen_resources[ $key ] = true;
 			$pool[ $key ] = $base + array( 'key' => $key, 'resource' => $resource, 'duration' => $duration, 'published_at' => $published, 'premiere' => ! empty( $media['premiere'] ), 'creator_key' => (string) ( $base['bdd_id'] ?: ( $channel['data']['bdd_id'] ?? 0 ) ?: ( $channel_id ?: sanitize_title( $base['creator'] ) ?: $key ) ) );
+			$bucket = self::mix_channel( $pool[ $key ] );
+			$source_sizes[ $bucket ] = 1 + ( $source_sizes[ $bucket ] ?? 0 );
+			if ( ! isset( $protected[ $post->ID ] ) ) { $buckets[ $bucket ][ $key ] = true; }
+			if ( count( $pool ) > self::CATALOGUE_LIMIT ) {
+				$largest = null;
+				foreach ( $buckets as $source => $keys ) { if ( $keys && ( null === $largest || $source_sizes[ $source ] > $source_sizes[ $largest ] ) ) { $largest = $source; } }
+				if ( null !== $largest ) { $remove = array_key_last( $buckets[ $largest ] ); unset( $pool[ $remove ], $buckets[ $largest ][ $remove ] ); --$source_sizes[ $largest ]; }
+			}
 		}
 		$pool = array_diff_key( $pool, $blocked );
 		$result = array( 'pool' => $pool, 'channels' => $channels, 'manual_live' => $manual_live, 'manual_upcoming' => $manual_upcoming, 'blocked' => $blocked );
 		set_transient( BSC_TV_Stations::key( self::CACHE ), $result, MINUTE_IN_SECONDS );
 		return $result;
+	}
+
+	/** Only the actual slot and editorial commitments are pinned, never the automatic tail. */
+	private static function catalogue_references() {
+		$state = (array) get_option( BSC_TV_Stations::key( self::STATE ), array() );
+		$ids = array( $state['vod']['show_id'] ?? 0, $state['live']['show_id'] ?? 0, $state['live_backup']['show_id'] ?? 0 );
+		foreach ( $state['plan'] ?? array() as $row ) { if ( $row['fixed'] ?? true ) { $ids[] = $row['show_id'] ?? 0; } }
+		$ids = array_merge( $ids, $state['manual'] ?? array() );
+		return array_fill_keys( array_slice( array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) ), 0, self::CATALOGUE_LIMIT ), true );
+	}
+
+	/** Page existing posts before station filtering, with a bounded catalogue and primed metadata. */
+	private static function catalogue_posts( $priority_ids = array() ) {
+		$args = array( 'post_type' => BSC_TV_Content::SHOW, 'post_status' => array( 'publish', BSC_TV_Content::ARCHIVED ), 'has_password' => false, 'posts_per_page' => self::CATALOGUE_BATCH, 'orderby' => array( 'modified' => 'DESC', 'ID' => 'DESC' ), 'update_post_term_cache' => false );
+		$seen = array();
+		foreach ( array_chunk( $priority_ids, self::CATALOGUE_BATCH ) as $ids ) {
+			foreach ( get_posts( $args + array( 'post__in' => $ids ) ) as $post ) { $seen[ $post->ID ] = true; yield $post; }
+		}
+		for ( $page = 1; $page <= self::CATALOGUE_SCAN_LIMIT / self::CATALOGUE_BATCH; ++$page ) {
+			$posts = get_posts( $args + array( 'paged' => $page ) );
+			foreach ( $posts as $post ) { if ( ! isset( $seen[ $post->ID ] ) ) { $seen[ $post->ID ] = true; yield $post; } }
+			if ( count( $posts ) < self::CATALOGUE_BATCH ) { break; }
+		}
 	}
 
 	public static function media() {
@@ -323,6 +372,11 @@ final class BSC_TV_Player {
 		if ( $maximum > 0 && ( $state['channel_streak'] ?? 1 ) >= $maximum && ! empty( $state['last_channel'] ) ) {
 			$alternatives = array_values( array_filter( $candidates, static function ( $item ) use ( $state ) { return self::mix_channel( $item ) !== $state['last_channel']; } ) );
 			if ( $alternatives ) { $candidates = $alternatives; }
+		}
+		// Editorial/manual choices and the source-diversity limit take priority over this preference.
+		if ( ! empty( $settings['prefer_full_programmes'] ) ) {
+			$full = array_values( array_filter( $candidates, static function ( $item ) { return $item['duration'] >= 5 * MINUTE_IN_SECONDS; } ) );
+			if ( $full ) { $candidates = $full; }
 		}
 		$bounds = self::day_bounds( $first_time, $settings['timezone'] ?? 'UTC' );
 		$usage = array();

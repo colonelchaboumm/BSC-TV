@@ -61,8 +61,9 @@ final class BSC_TV_Player_Schedule {
 			$selection[ $key ] = array( $media['show_id'], $media['duration'], $media['published_at'], $media['channel_id'], $media['creator_key'], ! empty( $media['premiere'] ) );
 		}
 		ksort( $selection );
-		$signature = array( 'mixed-v1', $selection, $settings['recent'], $settings['repeat_hours'], $settings['timezone'] ?? 'UTC' );
+		$signature = array( 'mixed-v2-continuity', $selection, $settings['recent'], $settings['repeat_hours'], $settings['timezone'] ?? 'UTC' );
 		if ( ! empty( $settings['max_channel_streak'] ) ) { $signature[] = array( 'channel-streak-v1', $settings['max_channel_streak'] ); }
+		if ( ! empty( $settings['prefer_full_programmes'] ) ) { $signature[] = 'prefer-full-programmes-v1'; }
 		// An untouched, disabled music module must preserve pre-existing automatic choices.
 		if ( ! empty( $settings['music']['enabled'] ) || $has_music ) { $signature[] = array( 'random-music-v3-animations', $settings['music'] ?? array() ); }
 		return hash( 'sha256', json_encode( $signature ) );
@@ -166,7 +167,7 @@ final class BSC_TV_Player_Schedule {
 	/** Pure projection: use the same selection and transition rules as the real player. */
 	public static function build( $state, $pool, $settings, $now ) {
 		if ( self::protected_clock( $state, $settings, $now ) ) {
-			$rows = array_values( array_filter( $state['plan'] ?? array(), static function ( $row ) use ( $pool ) { return ! empty( $row['id'] ) && isset( $pool[ $row['key'] ] ); } ) );
+			$rows = array_values( array_filter( $state['plan'] ?? array(), static function ( $row ) use ( $pool, $now ) { return ! empty( $row['id'] ) && isset( $pool[ $row['key'] ] ) && $row['end'] > $now; } ) );
 			$forecast = $state;
 			$forecast['live'] = null; $forecast['standby'] = null; $forecast['live_grid_until'] = 0;
 			$forecast['plan'] = array();

@@ -85,4 +85,29 @@ $backup = BSC_TV_Player::advance( $gap, $all, array( $late_live['key'] => $late_
 $second = BSC_TV_Player::advance( $backup, $all, array( $late_live['key'] => $late_live ), $normal, $now + 10 );
 live_check( $backup['live_backup'] === $second['live_backup'] && empty( $backup['live_backup']['music'] ), 'Every affected visitor receives the same stable beer backup' );
 live_check( $gap['plan'] === $backup['plan'] && $gap['vod'] === $backup['vod'] && count( $backup['aired'] ) === count( $gap['aired'] ) + 1, 'Preparing a client backup preserves the original grid and only logs the real live' );
+// A queue saturated by short automatic programmes must still repair the first gap.
+$saturated = $filled; $saturated['plan'] = array();
+for ( $i = 0; $i < BSC_TV_Player_Schedule::MAX_SLOTS; ++$i ) {
+	$slot = $future; $slot['id'] = 'saturated-' . $i; $slot['start'] = $now + 7200 + $i * 120; $slot['end'] = $slot['start'] + 120; $slot['fixed'] = 0 === $i;
+	$saturated['plan'][] = $slot;
+}
+$first_anchor = $saturated['plan'][0];
+$repaired = BSC_TV_Player_Recovery::fill_gaps( $saturated['plan'], $saturated, $all, $normal, $now );
+live_check( $repaired[0]['start'] === $saturated['vod']['end'] && $repaired[0]['start'] < $first_anchor['start'] && empty( $repaired[0]['music'] ), 'A saturated queue fills the near-term gap with beer instead of reserving all capacity for its distant automatic tail' );
+live_check( count( $repaired ) <= BSC_TV_Player_Schedule::MAX_SLOTS && array( $first_anchor ) === array_values( array_filter( $repaired, static function ( $row ) { return 'saturated-0' === $row['id']; } ) ), 'Repair remains bounded while preserving the fixed anchor exactly' );
+// Saved rows must be revalidated when a source's metadata changes.
+$changed_pool = $all; $current_key = $base['vod']['key']; $changed_pool[ $current_key ]['published_at'] = $now + 900;
+$unpublished = BSC_TV_Player::advance( $base, $changed_pool, array(), $normal, $now + 1 );
+live_check( $unpublished['vod']['key'] !== $current_key && $unpublished['vod']['start'] === $now + 1, 'A replay whose publication moves into the future is replaced instead of being reused from the saved current slot' );
+$changed_pool = $all; $changed_pool[ $current_key ]['duration'] = 60;
+$shortened = BSC_TV_Player::advance( $base, $changed_pool, array(), $normal, $now + 120 );
+live_check( $shortened['vod']['start'] === $now + 120 && array_column( $shortened['plan'], 'start', 'id' ) === array_column( $base['plan'], 'start', 'id' ), 'A current replay whose real duration has elapsed is replaced while every future anchor keeps its original start' );
+$changed_pool = $all; $changed_pool[ $future['key'] ]['published_at'] = $future['start'] + 900;
+$invalid_plan = $gap; $invalid_plan['plan'] = array( $future );
+$cleaned = BSC_TV_Player_Recovery::repair( $invalid_plan, $changed_pool, $now );
+live_check( ! $cleaned['plan'], 'A saved programme that would begin before its updated publication cannot remain a playable reservation' );
+$old_rows = $gap; $old_row = $future; $old_row['start'] = $now - 1200; $old_row['end'] = $now - 1; $old_rows['plan'] = array( $old_row, $future );
+$old_rows['recovery_notice'] = array( 'reason' => 'queue_repaired', 'at' => $now );
+$projected = BSC_TV_Player_Recovery::fill_gaps( $old_rows['plan'], $old_rows, $all, $normal, $now );
+live_check( ! array_filter( $projected, static function ( $row ) use ( $now ) { return $row['end'] <= $now; } ) && array( $future ) === array_values( array_filter( $projected, static function ( $row ) use ( $future ) { return $row['id'] === $future['id']; } ) ), 'Expired background rows do not consume the future planning budget while surviving original anchors are preserved' );
 echo "OK $checks programme recovery clock checks.\n";
