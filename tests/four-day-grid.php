@@ -37,6 +37,20 @@ foreach ( array( 'main', 'fr' ) as $station ) {
 	} );
 }
 $request = new WP_REST_Request( 'GET', '/bsc-tv/v1/daily-grid' );
+// Exercise a real current programme crossing midnight; the normal half-hour fixture never does.
+BSC_TV_Stations::run( 'main', static function () use ( $now ) {
+	$saved = get_option( BSC_TV_Player::STATE ); $clock = $saved;
+	$late = BSC_TV_Player::day_bounds( $now, wp_timezone_string() )[1] - 300;
+	$clock['vod']['start'] = $late; $clock['vod']['end'] = $late + 1800;
+	$clock['plan'] = array(); $clock['aired'] = array();
+	try {
+		update_option( BSC_TV_Player::STATE, $clock, false );
+		$dates = array_values( BSC_TV_Player::calendar_snapshots( $late, 4 ) );
+		$continuation = array_values( array_filter( $dates[1]['items'], static function ( $item ) use ( $clock ) { return $item['start'] === $clock['vod']['start'] && $item['key'] === $clock['vod']['key']; } ) );
+		calendar_check( count( $continuation ) === 1 && $continuation[0]['continued'] && 'future' === $continuation[0]['phase'] && ! $continuation[0]['on_air'], 'Tomorrow retains a midnight continuation without claiming it is on air today' );
+		calendar_check( count( array_filter( $dates[0]['items'], static function ( $item ) { return $item['on_air']; } ) ) === 1, 'Only today marks the cross-midnight programme as current' );
+	} finally { update_option( BSC_TV_Player::STATE, $saved, false ); }
+} );
 $request->set_param( 'days', 4 ); $response = rest_do_request( $request );
 calendar_check( 200 === $response->get_status() && 4 === count( $response->get_data()['dates'] ), 'The REST refresh also returns all four dated grids' );
 foreach ( array( 0, 5, 'bad', array( 4 ) ) as $bad ) { $request->set_param( 'days', $bad ); calendar_check( 400 === rest_do_request( $request )->get_status(), 'Invalid date counts are rejected before rendering' ); }

@@ -26,7 +26,7 @@ foreach ( array( 'main' => 'youtube:M7lc1UVf-VE', 'fr' => 'youtube:franc000001' 
 		update_option( BSC_TV_Stations::key( BSC_TV_Player::STATE ), $state, false );
 	} );
 }
-$settings = array( 'format' => 'badge', 'badge_stations' => 'both', 'image' => 1 );
+$settings = array( 'format' => 'badge', 'badge_stations' => 'both', 'image' => 1, 'badge_click_action' => 'programme' );
 $html = BSC_TV_Display::render( $settings );
 $dom = new DOMDocument(); @$dom->loadHTML( '<?xml encoding="utf-8" ?>' . $html ); $xpath = new DOMXPath( $dom );
 badge_check( 2 === $xpath->query( '//div[@data-bsc-tv-station]' )->length, 'A single widget renders both station badges' );

@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.34.1 · Pastille LIVE vers la chaîne choisie** : les logos World et France ouvrent désormais la page **Le live** avec le bon onglet, son lecteur et son programme du jour. Le choix est transmis dans l’URL et rétabli côté navigateur si le cache a servi une autre chaîne. Dans Elementor, l’ancien déroulant reste disponible via **Clic sur un logo** ; la destination commune est personnalisable. Correction également du statut des émissions à cheval sur minuit dans la grille des jours suivants. [Utilisation](STUDIO.md#liens-depuis-la-pastille-live).
+
 **1.34.0 · Grille TV sur quatre journées** : le widget **BSC TV — Grille TV par chaîne** affiche aujourd’hui et les trois journées suivantes, les unes sous les autres. Chaque journée comprend une ligne par antenne active, ses logos et son propre défilement horizontal. Nombre de jours, journées vides, titres, espacements et présentation restent réglables dans Elementor. La préparation atteint la fin du quatrième jour sans avancer l’horloge du lecteur ni augmenter la fréquence des imports. [Utilisation](DAILY_GRID.md).
 
 **1.33.0 · Widget télévision et programme multichaîne** : nouveau widget indépendant avec logos World/France, lecteur à gauche et programme du jour à droite. Un clic change les deux vues sans recharger la page, arrête l’ancien lecteur et conserve le volume. Réglages Elementor complets du lecteur, du programme, du sélecteur et des colonnes, avec disposition mobile. Les widgets existants et leurs réglages sont conservés. [Utilisation](STUDIO.md).

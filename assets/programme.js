@@ -5,7 +5,7 @@
 	const openedByHover = new WeakSet();
 	const hideBrokenImage = (event) => {
 		const image = event.target;
-		if (image instanceof HTMLImageElement && image.closest('[data-bsc-tv]')) {
+		if (image instanceof HTMLImageElement && image.closest('[data-bsc-tv], [data-bsc-tv-channel-link]')) {
 			if (image.classList.contains('bsc-tv-card__media')) {
 				image.closest('.bsc-tv-card')?.classList.remove('bsc-tv-card--image');
 			}
@@ -17,7 +17,7 @@
 		}
 	};
 	document.addEventListener('error', hideBrokenImage, true);
-	for (const image of document.querySelectorAll('[data-bsc-tv] img')) {
+	for (const image of document.querySelectorAll('[data-bsc-tv] img, [data-bsc-tv-channel-link] img')) {
 		if (image.complete && image.naturalWidth === 0) hideBrokenImage({ target: image });
 	}
 

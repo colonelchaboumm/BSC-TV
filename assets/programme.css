@@ -121,6 +121,7 @@
 .bsc-tv-stations { display: inline-flex; flex-flow: row nowrap; align-items: center; gap: var(--bsc-tv-stations-gap, 24px); inline-size: max-content; max-inline-size: 100%; min-inline-size: 0; }
 .bsc-tv-stations > .bsc-tv--badge { flex: 0 1 auto; inline-size: auto; min-inline-size: 0; max-inline-size: none; }
 .bsc-tv-stations__live { display: inline-flex; flex: none; align-items: center; gap: var(--bsc-tv-badge-live-gap, 7px); color: var(--bsc-tv-badge-live-text, var(--bsc-tv-live)); font-size: 14px; font-weight: 900; line-height: 1; white-space: nowrap; }
+.bsc-tv-stations__live { text-decoration: none; }
 .bsc-tv-stations__live strong { font-weight: inherit; }
 .bsc-tv-stations__live .bsc-tv-badge__dot { display: block; flex: none; inline-size: var(--bsc-tv-badge-dot-size, 9px); block-size: var(--bsc-tv-badge-dot-size, 9px); border-radius: 50%; background: var(--bsc-tv-badge-dot-color, var(--bsc-tv-live)); }
 .bsc-tv-stations[data-bsc-tv-pulse="yes"] .bsc-tv-badge__dot { animation: bsc-tv-badge-pulse 1.4s ease-in-out infinite; }

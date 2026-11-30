@@ -3,6 +3,16 @@ defined( 'ABSPATH' ) || exit;
 
 /** A separate composite view; the existing antenna clocks and widgets stay independent. */
 final class BSC_TV_Studio {
+	const CHANNEL_QUERY = 'bsc_tv_channel';
+	public static function channel_url( $station, $page = '' ) {
+		$page = is_array( $page ) ? ( $page['url'] ?? '' ) : $page;
+		$page = is_scalar( $page ) ? BSC_TV_Content::url( $page ) : '';
+		return add_query_arg( self::CHANNEL_QUERY, $station, $page ?: BSC_TV_Display::LIVE_PAGE );
+	}
+	public static function initial_station( $channels, $fallback ) {
+		$requested = $_GET[ self::CHANNEL_QUERY ] ?? '';
+		return is_string( $requested ) && isset( $channels[ $requested ] ) ? $requested : $fallback;
+	}
 	public static function register() {
 		wp_register_style( 'bsc-tv-studio', BSC_TV_URL . 'assets/studio.css', array( 'bsc-tv-player', 'bsc-tv-day' ), BSC_TV_VERSION );
 		wp_register_script( 'bsc-tv-studio', BSC_TV_URL . 'assets/studio.js', array( 'bsc-tv-player', 'bsc-tv-day' ), BSC_TV_VERSION, true );
@@ -72,6 +82,7 @@ final class BSC_TV_Studio {
 		$settings = (array) $settings; $channels = self::channels( $settings );
 		if ( ! $channels ) { return '<p>Aucune chaîne sélectionnée pour ce widget.</p>'; }
 		$station = isset( $channels[ $settings['initial_station'] ?? '' ] ) ? $settings['initial_station'] : array_key_first( $channels );
+		$station = self::initial_station( $channels, $station );
 		$config = self::config( $settings ); $data = self::panel( $station, $config );
 		wp_enqueue_style( 'bsc-tv-studio' ); wp_enqueue_script( 'bsc-tv-studio' );
 		$id = wp_unique_id( 'bsc-studio-' );
