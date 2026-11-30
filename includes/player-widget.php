@@ -41,6 +41,9 @@ final class BSC_TV_Player_Widget extends Elementor\Widget_Base {
 		$this->add_control( 'start_mode', array( 'label' => 'Démarrage de la vidéo', 'type' => Controls_Manager::SELECT, 'options' => array( 'auto' => 'Automatique quand le lecteur est visible', 'click' => 'Après un clic sur Lecture' ), 'default' => 'auto', 'description' => 'Le navigateur peut demander un clic pour autoriser la lecture avec le son.' ) );
 		$this->add_control( 'muted', array( 'label' => 'Démarrer sans son', 'description' => 'Désactivé par défaut : le son est actif. Un clic peut être nécessaire pour autoriser la lecture.', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => '' ) );
 		$this->add_control( 'player_help', array( 'type' => Controls_Manager::RAW_HTML, 'raw' => 'La programmation se règle dans BSC TV → Le live et les autorisations dans les fiches des chaînes et émissions. Les logos et métadonnées restent hors du lecteur officiel. L’icône Lecture permet de démarrer si le navigateur bloque la lecture automatique.', 'content_classes' => 'elementor-panel-alert elementor-panel-alert-info' ) );
+		$this->add_control( 'show_captions', array( 'label' => 'Bouton CC et langues YouTube', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes' ) );
+		$this->add_control( 'captions_default', array( 'label' => 'Activer les sous-titres au démarrage', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => '', 'condition' => array( 'show_captions' => 'yes' ) ) );
+		$this->add_control( 'captions_language', array( 'label' => 'Langue de sous-titres souhaitée', 'type' => Controls_Manager::TEXT, 'default' => 'auto', 'condition' => array( 'show_captions' => 'yes' ), 'description' => 'auto : langue d’origine. Exemples : fr, en, de, es, pt-BR. Le visiteur choisit parmi les pistes et traductions réellement proposées par YouTube.' ) );
 		$this->end_controls_section();
 
 		$this->start_controls_section( 'player_transition', array( 'label' => 'Animation entre les programmes' ) );
@@ -93,10 +96,11 @@ final class BSC_TV_Player_Widget extends Elementor\Widget_Base {
 		$this->add_group_control( Group_Control_Typography::get_type(), array( 'name' => 'volume_typography', 'label' => 'Texte Volume', 'selector' => $root . ' .bsc-player__volume' ) );
 		$this->end_controls_section();
 		$this->bsc_button_style( 'player_buttons', 'Boutons · style commun', $toolbar . ' button', '--bsc-player-control', true );
-		foreach ( array( 'pause' => 'Bouton Lecture / Pause', 'mute' => 'Bouton Son', 'fullscreen' => 'Bouton Plein écran' ) as $key => $label ) {
+		foreach ( array( 'pause' => 'Bouton Lecture / Pause', 'mute' => 'Bouton Son', 'fullscreen' => 'Bouton Plein écran', 'captions' => 'Bouton CC · sous-titres' ) as $key => $label ) {
 			$this->bsc_button_style( 'player_button_' . $key, $label, $toolbar . ' [data-player-' . $key . ']', '--bsc-player-control', true );
 		}
 		$this->bsc_button_style( 'player_source', 'Lien vers la plateforme', $root . ' .bsc-player__source', '--bsc-player-source', false, false );
+		$this->bsc_caption_styles( $root );
 		$this->start_controls_section( 'player_provider_style', array( 'label' => 'Logo de la plateforme', 'tab' => Controls_Manager::TAB_STYLE ) );
 		$this->size( 'provider_size', 'Taille du logo', '--bsc-player-provider-size', 12, 64 );
 		$this->bsc_color( 'provider_youtube_color', 'Couleur du logo YouTube', $root . ' [data-player-provider="youtube"] path:first-child', 'fill' );

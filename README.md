@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.35.0 · Sous-titres YouTube** : bouton CC, choix des pistes disponibles et traductions automatiques proposées par le lecteur YouTube, sans réactiver sa barre d’avance. Le choix reste conservé entre programmes et lors du passage World/France dans le widget multichaîne. Activation initiale, langue souhaitée et présentation des commandes sont réglables dans Elementor. [Fonctionnement et disponibilité](CAPTIONS.md).
+
 **1.34.2 · Titre du choix des chaînes** : « Vos chaînes craft beer » s’affiche en grand à gauche des logos dans le widget Télévision et programme multichaîne. Texte, police, taille, couleur, largeur, alignement et espacements sont personnalisables dans Elementor. Sur mobile, le texte passe au-dessus des chaînes ; un texte vide masque la zone. [Utilisation](STUDIO.md).
 
 **1.34.1 · Pastille LIVE vers la chaîne choisie** : les logos World et France ouvrent désormais la page **Le live** avec le bon onglet, son lecteur et son programme du jour. Le choix est transmis dans l’URL et rétabli côté navigateur si le cache a servi une autre chaîne. Dans Elementor, l’ancien déroulant reste disponible via **Clic sur un logo** ; la destination commune est personnalisable. Correction également du statut des émissions à cheval sur minuit dans la grille des jours suivants. [Utilisation](STUDIO.md#liens-depuis-la-pastille-live).

@@ -81,6 +81,7 @@
 			this.lastSeek = -Infinity;
 			this.volume = 100;
 			this.muted = root.dataset.muted === '1';
+			this.captions = window.BSCTVCaptions ? new window.BSCTVCaptions(root) : null;
 			this.transitionAttempt = 0;
 			this.failedTransitionSources = new Set();
 			root.querySelector('[data-player-pause]')?.addEventListener('click', () => {
@@ -354,6 +355,7 @@
 			const current = this.data?.enabled ? this.data.current : null;
 			const platform = current?.resource?.platform;
 			const available = this.ready && !!this.player && this.failedToken !== this.token && ['youtube', 'twitch'].includes(platform);
+			this.captions?.setAvailable(available && platform === 'youtube' && !current?.standby);
 			const localAudio = !!this.animationAudioContext();
 			const canStart = !!current && ['youtube', 'twitch', 'identity'].includes(platform);
 			const showStart = canStart && !(platform === 'identity' && this.joined);
@@ -569,6 +571,7 @@
 					if (!valid()) return;
 					window.clearTimeout(this.readyTimer);
 					this.ready = true;
+					if (platform === 'youtube') this.captions?.attach(this.player);
 					const iframe = this.mount.querySelector('iframe');
 					if (iframe) { iframe.title = `${current.title} · ${platform}`; iframe.referrerPolicy = 'strict-origin-when-cross-origin'; }
 					this.seek(true);
@@ -580,9 +583,10 @@
 				if (platform === 'youtube') {
 					this.player = new window.YT.Player(mount.id, {
 						width: '100%', height: '100%', videoId: id,
-						playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, fs: 1, origin: location.origin, start: Math.floor(this.position()) },
+						playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, fs: 1, origin: location.origin, start: Math.floor(this.position()), ...this.captions?.params() },
 						events: {
 							onReady: ready,
+							onApiChange: () => { if (valid()) this.captions?.refresh(); },
 							onStateChange: event => {
 								if (!valid()) return;
 								if (event.data === window.YT.PlayerState.PLAYING) this.playing();
@@ -702,6 +706,7 @@
 			this.stopMusic(preserveAudio);
 			window.clearTimeout(this.readyTimer);
 			this.generation += 1;
+			this.captions?.detach();
 			try {
 				if (this.player?.destroy) this.player.destroy();
 				else this.player?.pause();
@@ -726,6 +731,7 @@
 			document.removeEventListener('fullscreenchange', this.fullscreen);
 			this.observer?.disconnect();
 			this.destroy();
+			this.captions?.dispose();
 		}
 	}
 
@@ -741,7 +747,7 @@
 			if (!scope?.matches?.('[data-bsc-studio]')) return;
 			for (const root of scope.querySelectorAll('[data-bsc-player]')) {
 				const player = instances.get(root);
-				if (player && detail.playback) Object.assign(detail.playback, { muted: player.muted, volume: player.volume, customized: !!player.audioCustomized, joined: player.joined });
+				if (player && detail.playback) Object.assign(detail.playback, { muted: player.muted, volume: player.volume, customized: !!player.audioCustomized, joined: player.joined, captions: player.captions?.export() });
 				player?.dispose(); instances.delete(root);
 			}
 		},
@@ -751,6 +757,7 @@
 			for (const root of scope.querySelectorAll('[data-bsc-player]')) {
 				const player = instances.get(root), audio = detail.playback;
 				if (player && audio && typeof audio.muted === 'boolean') { player.muted = audio.muted; player.volume = Math.max(0, Math.min(100, Number(audio.volume) || 0)); player.audioCustomized = audio.customized; }
+				if (player && audio?.captions) player.captions?.restore(audio.captions);
 				if (detail.play && player) player.join();
 			}
 		},

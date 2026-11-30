@@ -22,7 +22,8 @@ final class BSC_TV_Player {
 
 	public static function register() {
 		wp_register_style( 'bsc-tv-player', BSC_TV_URL . 'assets/player.css', array(), BSC_TV_VERSION );
-		wp_register_script( 'bsc-tv-player', BSC_TV_URL . 'assets/player.js', array(), BSC_TV_VERSION, true );
+		wp_register_script( 'bsc-tv-captions', BSC_TV_URL . 'assets/captions.js', array(), BSC_TV_VERSION, true );
+		wp_register_script( 'bsc-tv-player', BSC_TV_URL . 'assets/player.js', array( 'bsc-tv-captions' ), BSC_TV_VERSION, true );
 		add_action( 'rest_api_init', array( __CLASS__, 'rest' ) );
 		add_action( 'save_post', array( __CLASS__, 'invalidate_post' ), 20, 2 );
 		add_action( 'transition_post_status', array( __CLASS__, 'transition' ), 10, 3 );
@@ -824,6 +825,10 @@ final class BSC_TV_Player {
 		return $result;
 	}
 
+	public static function captions_language( $value ) {
+		return is_string( $value ) && preg_match( '/^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$/i', $value ) ? strtolower( $value ) : 'auto';
+	}
+
 	public static function render( $settings = array() ) {
 		$id = $settings['station'] ?? 'main';
 		if ( ! BSC_TV_Stations::valid( $id ) ) { return '<p>Chaîne TV inconnue.</p>'; }
@@ -838,7 +843,8 @@ final class BSC_TV_Player {
 		// Empty legacy autoplay settings follow the new automatic default.
 		$settings['start_mode'] = $settings['start_mode'] ?? ( in_array( $settings['autoplay'] ?? null, array( 'no', '0', 0, false ), true ) ? 'click' : 'auto' );
 		$defaults = array_fill_keys( array( 'show_logo', 'show_avatar', 'show_poster', 'show_creator', 'show_title', 'show_profile', 'show_next', 'show_progress', 'show_times', 'show_on_air', 'show_live', 'show_new', 'show_premiere', 'show_replay', 'show_publication', 'show_music', 'show_music_meta' ), 'yes' );
-		$settings += $defaults + array( 'title' => BSC_TV_Stations::choices()[ BSC_TV_Stations::current() ], 'muted' => '', 'logo' => array(), 'transition_enabled' => 'yes', 'transition_mode' => 'library', 'transition_video' => array(), 'transition_timeout' => 20 );
+		$settings += $defaults + array( 'title' => BSC_TV_Stations::choices()[ BSC_TV_Stations::current() ], 'muted' => '', 'logo' => array(), 'transition_enabled' => 'yes', 'transition_mode' => 'library', 'transition_video' => array(), 'transition_timeout' => 20, 'show_captions' => 'yes', 'captions_default' => 'no', 'captions_language' => 'auto' );
+		$settings['captions_language'] = self::captions_language( $settings['captions_language'] );
 		$settings['autoplay'] = 'click' === $settings['start_mode'] ? '' : 'yes';
 		$logo = BSC_TV_Content::url( $settings['logo']['url'] ?? '' );
 		$poster = 'yes' === $settings['show_poster'] ? ( self::snapshot()['current']['image'] ?? '' ) : '';
