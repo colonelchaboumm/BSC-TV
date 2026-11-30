@@ -1,10 +1,12 @@
-# Télévision et programme multichaîne · 1.34.2
+# Télévision et programme multichaîne · 1.35.0
 
 Dans Elementor, ajouter le nouveau widget **BSC TV — Télévision et programme multichaîne**. Aucun remplacement des widgets déjà présents sur les pages n’est nécessaire.
 
 Le widget présente les logos des chaînes au-dessus d’un lecteur vidéo et du programme de la journée. Sur ordinateur, le lecteur est à gauche et le programme à droite ; sur tablette et mobile, le programme passe sous la vidéo par défaut. Les logos World et France sont fournis. Leur remplacement dans ce widget ne modifie pas les logos des autres widgets.
 
 Depuis **1.34.2**, **Contenu → Chaînes et présentation → Texte à gauche des chaînes** affiche « Vos chaînes craft beer » en grand à gauche du sélecteur. Modifiez librement ce texte, avec des retours à la ligne si nécessaire, ou laissez-le vide pour masquer la zone. Dans **Style → Texte à gauche des chaînes**, réglez police, taille, graisse, couleur, largeur, alignement, marges et espace avec les logos, avec les réglages par taille d’écran. Sur mobile, le texte passe au-dessus des logos. Le texte reste présent lorsque le lecteur change de chaîne.
+
+Depuis **1.35.0**, le bouton **CC** active les sous-titres du lecteur YouTube et propose les langues de la vidéo et ses traductions disponibles. Le choix est conservé lors d’un changement de chaîne. Les réglages initiaux et le style sont disponibles dans les contrôles Vidéo du widget. [Fonctionnement et disponibilité](CAPTIONS.md).
 
 ## Choisir les chaînes
 

@@ -25,6 +25,7 @@ final class BSC_TV_Studio {
 		foreach ( array( 'logo', 'next', 'on_air' ) as $key ) { $defaults[ 'p_show_' . $key ] = 'no'; }
 		foreach ( array( 'date', 'times', 'images', 'channel', 'creator', 'profile', 'badges', 'music', 'music_timing' ) as $key ) { $defaults[ 'd_show_' . $key ] = 'yes'; }
 		$defaults['d_show_past'] = 'no';
+		$defaults['p_show_captions'] = 'yes'; $defaults['p_captions_default'] = 'no'; $defaults['p_captions_language'] = 'auto';
 		foreach ( array( 'current_label' => 'En cours', 'live_label' => 'LIVE', 'past_label' => 'Diffusé', 'future_label' => 'À venir', 'music_label' => 'MUSIC BREAK', 'more_label' => 'Afficher plus', 'empty_label' => 'Aucun programme prévu aujourd’hui.', 'disabled_label' => 'Cette chaîne est désactivée.' ) as $key => $label ) { $defaults[ 'd_' . $key ] = $label; }
 		return $defaults;
 	}
@@ -40,6 +41,7 @@ final class BSC_TV_Studio {
 		foreach ( array( 'p_start_mode' => array( 'auto', 'click' ), 'p_transition_mode' => array( 'library', 'custom' ), 'd_link_mode' => array( 'source', 'watch', 'none' ), 'd_time_precision' => array( 'auto', 'minutes', 'seconds' ) ) as $name => $choices ) { if ( ! in_array( $config[ $name ], $choices, true ) ) { $config[ $name ] = $choices[0]; } }
 		$config['d_page_size'] = min( 50, $config['d_page_size'] );
 		$config['p_transition_timeout'] = max( 5, $config['p_transition_timeout'] );
+		$config['p_captions_language'] = BSC_TV_Player::captions_language( $config['p_captions_language'] );
 		if ( is_array( $input['d_watch_url'] ?? null ) ) { $config['d_watch_external'] = ! empty( $input['d_watch_url']['is_external'] ) ? 1 : 0; }
 		return $config;
 	}

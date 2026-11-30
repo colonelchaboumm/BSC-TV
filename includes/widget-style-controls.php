@@ -4,6 +4,14 @@ defined( 'ABSPATH' ) || exit;
 
 /** Shared appearance controls; no defaults means existing widgets retain their design. */
 trait BSC_TV_Widget_Style_Controls {
+	private function bsc_caption_styles( $root ) {
+		$this->start_controls_section( 'player_captions_style', array( 'label' => 'Langues des sous-titres', 'tab' => \Elementor\Controls_Manager::TAB_STYLE ) );
+		foreach ( array( 'color' => 'Texte du choix de langue', 'label-color' => 'Libellé Sous-titres', 'background' => 'Fond', 'border' => 'Contour' ) as $key => $label ) { $this->bsc_color( 'caption_' . str_replace( '-', '_', $key ), $label, $root . ' .bsc-player__caption-languages', '--bsc-caption-' . $key ); }
+		foreach ( array( 'width' => array( 'Largeur du choix de langue', 100, 500 ), 'radius' => array( 'Arrondis', 0, 40 ) ) as $key => $value ) { $this->add_responsive_control( 'caption_' . $key, array( 'label' => $value[0], 'type' => \Elementor\Controls_Manager::SLIDER, 'range' => array( 'px' => array( 'min' => $value[1], 'max' => $value[2] ) ), 'selectors' => array( $root . ' .bsc-player__caption-languages' => '--bsc-caption-' . $key . ': {{SIZE}}{{UNIT}};' ) ) ); }
+		$this->add_group_control( \Elementor\Group_Control_Typography::get_type(), array( 'name' => 'caption_typography', 'label' => 'Typographie', 'selector' => $root . ' .bsc-player__caption-languages' ) );
+		$this->end_controls_section();
+	}
+
 	private function bsc_dimensions( $name, $label, $selector, $property, $units = array( 'px', 'em', '%' ) ) {
 		$this->add_responsive_control( $name, array( 'label' => $label, 'type' => \Elementor\Controls_Manager::DIMENSIONS, 'size_units' => $units, 'selectors' => array( $selector => $property . ': {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};' ) ) );
 	}
