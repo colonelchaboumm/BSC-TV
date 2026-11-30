@@ -26,6 +26,10 @@
 			};
 			root.addEventListener('click', this.click); root.addEventListener('keydown', this.keys);
 			lifecycle(root, 'mount');
+			// The URL also restores the requested tab when a page cache served another initial channel.
+			const requested = new URL(location.href).searchParams.get('bsc_tv_channel');
+			const target = this.buttons.find(button => button.dataset.studioChannel === requested);
+			if (target && requested !== this.station) this.change(target);
 		}
 		async change(button) {
 			if (this.disposed || !this.url) return;
@@ -55,6 +59,7 @@
 				lifecycle(this.root, 'unmount', { playback });
 				this.panel.replaceChildren(template.content);
 				this.station = station; this.root.dataset.studioStation = station;
+				try { const address = new URL(location.href); address.searchParams.set('bsc_tv_channel', station); history.replaceState(history.state, '', address); } catch { /* Navigation state must not interrupt playback. */ }
 				for (const item of this.buttons) { const selected = item === button; item.setAttribute('aria-selected', String(selected)); item.tabIndex = selected ? 0 : -1; }
 				this.panel.setAttribute('aria-labelledby', button.id);
 				lifecycle(this.root, 'mount', { playback, play: this.options.p_start_mode === 'auto' || !!playback.joined });

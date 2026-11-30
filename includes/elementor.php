@@ -73,6 +73,8 @@ class BSC_TV_Programme_Widget extends Elementor\Widget_Base {
 
 	private function badge_content_controls() {
 		$this->start_controls_section( 'badge_stations_identity', array( 'label' => 'Logos et pages des chaînes' ) );
+		$this->add_control( 'badge_click_action', array( 'label' => 'Clic sur un logo', 'type' => Controls_Manager::SELECT, 'default' => 'watch', 'options' => array( 'watch' => 'Ouvrir Le live sur la chaîne choisie', 'programme' => 'Afficher le programme en déroulant' ), 'condition' => array( 'badge_stations' => array( 'both', 'all' ) ) ) );
+		$this->add_control( 'badge_live_page', array( 'label' => 'Page du lecteur multichaîne', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => BSC_TV_Display::LIVE_PAGE ), 'condition' => array( 'badge_stations' => array( 'both', 'all' ), 'badge_click_action' => 'watch' ), 'description' => 'Le logo ouvre cette page avec World ou France sélectionné dans le widget Télévision et programme multichaîne.' ) );
 		$this->add_control( 'show_station_logo', array( 'label' => 'Afficher les logos', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes' ) );
 		$this->add_control( 'show_station_name', array( 'label' => 'Afficher le nom de la chaîne', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes', 'condition' => array( 'badge_stations' => 'single' ) ) );
 		foreach ( array( 'world' => 'main', 'fr' => 'fr' ) as $prefix => $id ) {
@@ -88,7 +90,7 @@ class BSC_TV_Programme_Widget extends Elementor\Widget_Base {
 			$this->add_control( $key, $control );
 		}
 		$this->add_control( 'panel_mode', array( 'label' => 'Ouverture', 'type' => Controls_Manager::SELECT, 'default' => 'dropdown', 'options' => array( 'dropdown' => 'Panneau déroulant', 'inline' => 'Déplier sous le bouton' ) ) );
-		$this->add_control( 'pulse', array( 'label' => 'Animer le point LIVE', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes', 'condition' => array( 'badge_stations' => array( 'both', 'all' ) ), 'description' => 'LIVE puis les logos World et France. Cliquez sur un logo pour afficher son programme. Le point reste fixe si le visiteur réduit les animations.' ) );
+		$this->add_control( 'pulse', array( 'label' => 'Animer le point LIVE', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes', 'condition' => array( 'badge_stations' => array( 'both', 'all' ) ), 'description' => 'LIVE puis les logos World et France. Le clic ouvre la chaîne choisie, selon le comportement sélectionné. Le point reste fixe si le visiteur réduit les animations.' ) );
 		$this->add_control( 'show_player_current', array( 'label' => 'Afficher l’émission BSC TV en cours', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes', 'description' => 'Priorité à l’émission diffusée dans Le live, y compris un replay. Sans programme en cours, reprend les directs et annonces des plateformes.' ) );
 		$this->add_control( 'show_watch_link', array( 'label' => 'Bouton pour regarder Le live', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes' ) );
 		$this->add_control( 'watch_url', array( 'label' => 'Lien vers la page Le live', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => BSC_TV_Display::LIVE_PAGE ), 'condition' => array( 'badge_stations' => 'single' ) ) );

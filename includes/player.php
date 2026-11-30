@@ -780,6 +780,11 @@ final class BSC_TV_Player {
 		$boundary = $bounds[1];
 		foreach ( $today['rows'] as $row ) {
 			$live = ! empty( $row['live'] );
+			if ( $bounds[0] > $now ) {
+				// A current broadcast's continuation belongs to a future date, not its on-air state.
+				if ( $live && empty( $row['end'] ) ) { continue; }
+				$row['phase'] = 'future';
+			}
 			if ( ! $live && isset( $catalogue['pool'][ $row['key'] ] ) ) { $row['channel_id'] = $catalogue['pool'][ $row['key'] ]['channel_id']; }
 			$channel = $catalogue['channels'][ $row['channel_id'] ?? 0 ] ?? array();
 			if ( ! $live && empty( $row['standby'] ) && ! isset( $catalogue['pool'][ $row['key'] ] ) ) { continue; }

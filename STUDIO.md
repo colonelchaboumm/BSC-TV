@@ -17,6 +17,19 @@ Le clic sur une chaîne actualise ensemble le lecteur et le programme du jour sa
 
 Les flèches gauche/droite, Début et Fin déplacent le focus entre les chaînes. Entrée ou Espace active la chaîne choisie. Le sélecteur dispose d’un état actif et d’un repère de focus personnalisables.
 
+## Liens depuis la pastille LIVE
+
+Depuis **1.34.1**, dans la pastille affichant les deux logos, **LIVE** et **World** ouvrent `https://brewerssocialclub.com/le-live/?bsc_tv_channel=main` et **France** ouvre `https://brewerssocialclub.com/le-live/?bsc_tv_channel=fr`. Les autres antennes conservent leur page propre, avec leur identifiant dans le paramètre, sauf destination commune personnalisée. La page de destination doit contenir le widget **Télévision et programme multichaîne**, avec les chaînes concernées dans sa sélection.
+
+Le paramètre sélectionne dès le rendu WordPress le lecteur, le programme du jour et l’onglet correspondant. Le navigateur rétablit aussi cette sélection si le cache a renvoyé une autre chaîne. Les changements d’onglet actualisent le paramètre dans l’adresse partageable. Un identifiant invalide, une chaîne supprimée ou exclue du widget conserve le choix par défaut.
+
+Dans **Pastille LIVE → Logos et pages des chaînes**, **Clic sur un logo** propose l’ouverture directe (par défaut) ou l’ancien programme déroulant. **Page du lecteur multichaîne** permet de choisir une autre destination commune. Les réglages de logos, tailles, couleurs et animation du point LIVE restent applicables. L’ouverture directe utilise des liens natifs, sans interroger la programmation depuis la pastille. Le mode une seule chaîne conserve sa présentation précédente.
+
+```text
+[bsc_tv format="badge" badge_stations="both"]
+[bsc_tv format="badge" badge_stations="both" badge_click_action="programme"]
+```
+
 ## Personnaliser avec Elementor
 
 - **Disposition et conteneur** : une ou deux colonnes, largeur de la vidéo, espacements, inversion de l’ordre, fond, texte, contour, ombre, arrondis, marges et hauteur facultative du programme avec défilement. Chaque appareil peut utiliser ses propres dimensions.

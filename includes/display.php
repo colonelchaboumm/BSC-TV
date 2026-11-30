@@ -14,9 +14,10 @@ final class BSC_TV_Display {
 		wp_register_script( 'bsc-tv-guide', BSC_TV_URL . 'assets/guide.js', array(), BSC_TV_VERSION, true );
 		add_shortcode( 'bsc_tv', static function ( $attributes ) {
 			$attributes = (array) $attributes;
+			$navigation = shortcode_atts( array( 'badge_click_action' => 'watch', 'badge_live_page' => self::LIVE_PAGE ), $attributes );
 			$format = $attributes['format'] ?? 'programme';
 			$compact = in_array( $format, array( 'menu', 'badge' ), true );
-			return self::render( shortcode_atts( array( 'station' => 'main', 'format' => 'programme', 'days' => 'menu' === $format ? 7 : 45, 'limit' => $compact ? 3 : 12, 'platform' => '', 'image' => 1, 'title' => 'menu' === $format ? 'BSC TV' : 'Programme TV', 'agenda' => '', 'pulse' => 'yes', 'show_player_current' => 'yes', 'watch_url' => self::LIVE_PAGE, 'watch_label' => 'Regarder Le live', 'show_watch_link' => 'yes', 'badge_stations' => 'single', 'show_station_logo' => 'yes', 'show_station_name' => 'yes', 'world_logo' => '', 'fr_logo' => '', 'world_watch_url' => self::LIVE_PAGE, 'fr_watch_url' => self::FR_PAGE ), $attributes ) );
+			return self::render( $navigation + shortcode_atts( array( 'station' => 'main', 'format' => 'programme', 'days' => 'menu' === $format ? 7 : 45, 'limit' => $compact ? 3 : 12, 'platform' => '', 'image' => 1, 'title' => 'menu' === $format ? 'BSC TV' : 'Programme TV', 'agenda' => '', 'pulse' => 'yes', 'show_player_current' => 'yes', 'watch_url' => self::LIVE_PAGE, 'watch_label' => 'Regarder Le live', 'show_watch_link' => 'yes', 'badge_stations' => 'single', 'show_station_logo' => 'yes', 'show_station_name' => 'yes', 'world_logo' => '', 'fr_logo' => '', 'world_watch_url' => self::LIVE_PAGE, 'fr_watch_url' => self::FR_PAGE ), $attributes ) );
 		} );
 	}
 
@@ -341,12 +342,18 @@ final class BSC_TV_Display {
 
 	public static function render( $settings ) {
 		if ( 'badge' === ( $settings['format'] ?? '' ) && in_array( $settings['badge_stations'] ?? '', array( 'both', 'all' ), true ) ) {
-			$html = '<div class="bsc-tv bsc-tv-stations" role="group" aria-label="Chaînes Brewers Television" data-bsc-tv-pulse="' . esc_attr( $settings['pulse'] ?? 'yes' ) . '"><span class="bsc-tv-stations__live"><span class="bsc-tv-badge__dot" aria-hidden="true"></span><strong>LIVE</strong></span>';
+			$live_tag = 'programme' === ( $settings['badge_click_action'] ?? 'watch' ) ? 'span' : 'a';
+			$live_link = 'a' === $live_tag ? ' href="' . esc_url( BSC_TV_Studio::channel_url( BSC_TV_Stations::valid( 'main' ) ? 'main' : BSC_TV_Stations::default_id(), $settings['badge_live_page'] ?? '' ) ) . '" aria-label="Regarder Le live"' : '';
+			$html = '<div class="bsc-tv bsc-tv-stations" role="group" aria-label="Chaînes Brewers Television" data-bsc-tv-pulse="' . esc_attr( $settings['pulse'] ?? 'yes' ) . '"><' . $live_tag . ' class="bsc-tv-stations__live"' . $live_link . '><span class="bsc-tv-badge__dot" aria-hidden="true"></span><strong>LIVE</strong></' . $live_tag . '>';
 			$stations = BSC_TV_Stations::choices();
 			if ( 'both' === $settings['badge_stations'] ) { $stations = array_intersect_key( $stations, array_flip( array( 'main', 'fr' ) ) ); }
 			foreach ( $stations as $id => $label ) {
 				$child = $settings;
 				$child['badge_stations'] = 'single'; $child['station'] = $id;
+				if ( 'programme' !== ( $settings['badge_click_action'] ?? 'watch' ) ) {
+					$html .= self::station_badge_link( $child );
+					continue;
+				}
 				$child['_logo_trigger'] = true;
 				$child['show_station_name'] = ''; $child['show_highlight_date'] = '';
 				$child['watch_url'] = ( in_array( $id, array( 'main', 'fr' ), true ) ? ( $settings[ 'fr' === $id ? 'fr_watch_url' : 'world_watch_url' ] ?? '' ) : '' ) ?: BSC_TV_Stations::brand( $id )['url'];
@@ -437,5 +444,28 @@ final class BSC_TV_Display {
 		</div>
 		<?php
 		return ob_get_clean();
+	}
+
+	/** Plain channel links need neither a programme snapshot nor polling. */
+	private static function station_badge_link( $settings ) {
+		$station = $settings['station']; $brand = BSC_TV_Stations::brand( $station );
+		$logo = in_array( $station, array( 'main', 'fr' ), true ) ? ( $settings[ 'fr' === $station ? 'fr_logo' : 'world_logo' ] ?? '' ) : '';
+		$logo = is_array( $logo ) ? ( $logo['url'] ?? '' ) : $logo;
+		$logo = ( is_scalar( $logo ) ? BSC_TV_Content::url( $logo ) : '' ) ?: $brand['logo'];
+		$show_logo = ! isset( $settings['show_station_logo'] ) || 'yes' === $settings['show_station_logo'];
+		$page = $settings['badge_live_page'] ?? '';
+		$page = is_array( $page ) ? ( $page['url'] ?? '' ) : $page;
+		if ( ! in_array( $station, array( 'main', 'fr' ), true ) && ( ! $page || BSC_TV_Display::LIVE_PAGE === $page ) ) { $page = $brand['url']; }
+		$url = BSC_TV_Studio::channel_url( $station, $page );
+		if ( in_array( $station, array( 'main', 'fr' ), true ) && BSC_TV_URL . 'assets/media/station-' . ( 'fr' === $station ? 'fr' : 'world' ) . '.png' === $logo ) { $logo = $brand['logo']; }
+		wp_enqueue_style( 'bsc-tv' ); wp_enqueue_script( 'bsc-tv' );
+		ob_start(); ?>
+		<div class="bsc-tv bsc-tv--badge bsc-tv--station-badge" data-bsc-tv-station="<?php echo esc_attr( $station ); ?>">
+			<a class="bsc-tv-badge__trigger bsc-tv-badge__trigger--logo" data-bsc-tv-channel-link href="<?php echo esc_url( $url ); ?>" aria-label="<?php echo esc_attr( 'Regarder ' . $brand['name'] ); ?>">
+				<?php if ( $show_logo ) : ?><img class="bsc-tv-badge__station-logo" src="<?php echo esc_url( $logo ); ?>" alt="<?php echo esc_attr( $brand['name'] ); ?>" width="80" height="80" decoding="async"><?php endif; ?>
+				<span class="bsc-tv-badge__logo-fallback"<?php echo $show_logo ? ' hidden' : ''; ?>><?php echo esc_html( $brand['name'] ); ?></span>
+			</a>
+		</div>
+		<?php return ob_get_clean();
 	}
 }
