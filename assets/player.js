@@ -194,13 +194,17 @@
 		}
 
 		startTransition() {
+			if (this.data?.animations_enabled === false) return;
 			if (this.data?.current?.music) return;
 			if (!this.transition || !this.transitionVideo || !this.joined) return;
 			// Pick once per loading sequence, never on polling or visibility changes.
 			if (this.waitingForPlayback) return;
 			let sources;
 			try { sources = JSON.parse(this.transitionVideo.dataset.sources || '[]'); } catch { sources = []; }
-			if (this.transitionVideo.dataset.fixed !== '1' && Array.isArray(this.data?.loading_animations) && this.data.loading_animations.length) sources = this.data.loading_animations;
+			if (this.transitionVideo.dataset.fixed !== '1' && Array.isArray(this.data?.loading_animations)) {
+				if (!this.data.loading_animations.length) return;
+				sources = this.data.loading_animations;
+			}
 			if (!Array.isArray(sources) || !sources.length) sources = [this.transitionVideo.dataset.src];
 			const usable = list => [...new Set(list.slice(0, 52).map(animationURL).filter(url => url && !this.failedTransitionSources.has(url)))];
 			sources = usable(sources);

@@ -20,7 +20,7 @@ class BSC_TV_Programme_Widget extends Elementor\Widget_Base {
 		$menu = $this->compact();
 		$badge = $this->badge();
 		$this->start_controls_section( 'content', array( 'label' => 'Programme' ) );
-		if ( $badge ) { $this->add_control( 'badge_stations', array( 'label' => 'Chaînes affichées', 'type' => Controls_Manager::SELECT, 'options' => array( 'both' => 'World et France', 'single' => 'Une seule chaîne' ), 'default' => 'both' ) ); }
+		if ( $badge ) { $this->add_control( 'badge_stations', array( 'label' => 'Chaînes affichées', 'type' => Controls_Manager::SELECT, 'options' => array( 'both' => 'World et France', 'all' => 'Toutes les chaînes', 'single' => 'Une seule chaîne' ), 'default' => 'both' ) ); }
 		$station_control = array( 'label' => 'Chaîne TV', 'type' => Controls_Manager::SELECT, 'options' => BSC_TV_Stations::choices(), 'default' => 'main' );
 		if ( $badge ) { $station_control['condition'] = array( 'badge_stations' => 'single' ); }
 		$this->add_control( 'station', $station_control );
@@ -78,7 +78,7 @@ class BSC_TV_Programme_Widget extends Elementor\Widget_Base {
 		foreach ( array( 'world' => 'main', 'fr' => 'fr' ) as $prefix => $id ) {
 			$brand = BSC_TV_Stations::brand( $id );
 			$this->add_control( $prefix . '_logo', array( 'label' => 'Logo ' . $brand['name'], 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $brand['logo'] ), 'condition' => array( 'show_station_logo' => 'yes' ) ) );
-			$this->add_control( $prefix . '_watch_url', array( 'label' => 'Page ' . $brand['name'], 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => $brand['url'] ), 'condition' => array( 'badge_stations' => 'both' ) ) );
+			$this->add_control( $prefix . '_watch_url', array( 'label' => 'Page ' . $brand['name'], 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => $brand['url'] ), 'condition' => array( 'badge_stations' => array( 'both', 'all' ) ) ) );
 		}
 		$this->end_controls_section();
 		$this->start_controls_section( 'badge_content', array( 'label' => 'Bouton et ouverture' ) );
@@ -88,7 +88,7 @@ class BSC_TV_Programme_Widget extends Elementor\Widget_Base {
 			$this->add_control( $key, $control );
 		}
 		$this->add_control( 'panel_mode', array( 'label' => 'Ouverture', 'type' => Controls_Manager::SELECT, 'default' => 'dropdown', 'options' => array( 'dropdown' => 'Panneau déroulant', 'inline' => 'Déplier sous le bouton' ) ) );
-		$this->add_control( 'pulse', array( 'label' => 'Animer le point LIVE', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes', 'condition' => array( 'badge_stations' => 'both' ), 'description' => 'LIVE puis les logos World et France. Cliquez sur un logo pour afficher son programme. Le point reste fixe si le visiteur réduit les animations.' ) );
+		$this->add_control( 'pulse', array( 'label' => 'Animer le point LIVE', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes', 'condition' => array( 'badge_stations' => array( 'both', 'all' ) ), 'description' => 'LIVE puis les logos World et France. Cliquez sur un logo pour afficher son programme. Le point reste fixe si le visiteur réduit les animations.' ) );
 		$this->add_control( 'show_player_current', array( 'label' => 'Afficher l’émission BSC TV en cours', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes', 'description' => 'Priorité à l’émission diffusée dans Le live, y compris un replay. Sans programme en cours, reprend les directs et annonces des plateformes.' ) );
 		$this->add_control( 'show_watch_link', array( 'label' => 'Bouton pour regarder Le live', 'type' => Controls_Manager::SWITCHER, 'return_value' => 'yes', 'default' => 'yes' ) );
 		$this->add_control( 'watch_url', array( 'label' => 'Lien vers la page Le live', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => BSC_TV_Display::LIVE_PAGE ), 'condition' => array( 'badge_stations' => 'single' ) ) );
@@ -99,7 +99,7 @@ class BSC_TV_Programme_Widget extends Elementor\Widget_Base {
 	private function badge_style_controls() {
 		$root = '{{WRAPPER}} .bsc-tv--badge';
 		$stations = '{{WRAPPER}} .bsc-tv-stations';
-		$this->start_controls_section( 'badge_live_style', array( 'label' => 'Indicateur LIVE', 'tab' => Controls_Manager::TAB_STYLE, 'condition' => array( 'badge_stations' => 'both' ) ) );
+		$this->start_controls_section( 'badge_live_style', array( 'label' => 'Indicateur LIVE', 'tab' => Controls_Manager::TAB_STYLE, 'condition' => array( 'badge_stations' => array( 'both', 'all' ) ) ) );
 		foreach ( array( 'live-text' => 'Couleur du texte LIVE', 'dot-color' => 'Couleur du point' ) as $key => $label ) { $this->add_control( 'badge_' . $key, array( 'label' => $label, 'type' => Controls_Manager::COLOR, 'selectors' => array( $stations => '--bsc-tv-badge-' . $key . ': {{VALUE}};' ) ) ); }
 		$this->badge_slider( $stations, 'dot-size', 'Taille du point', 3, 24 );
 		$this->badge_slider( $stations, 'live-gap', 'Espace entre le point et LIVE', 0, 24 );

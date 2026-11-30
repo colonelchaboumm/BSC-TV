@@ -20,12 +20,13 @@ final class BSC_TV_Player_Admin {
 	}
 
 	public static function menu() {
-		add_submenu_page( 'bsc-tv', 'Chaîne 1 · Le live', '1 · Le live Monde', 'manage_options', 'bsc-tv-live', array( __CLASS__, 'page' ) );
-		add_submenu_page( 'bsc-tv', 'Chaîne 2 · Le live français', '2 · Le live Français', 'manage_options', 'bsc-tv-live-fr', static function () { BSC_TV_Stations::run( 'fr', array( __CLASS__, 'page' ) ); } );
+		add_submenu_page( 'bsc-tv', 'Import et tâches Infomaniak', 'Import · Infomaniak', 'manage_options', 'bsc-tv-imports', static function () { if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Action réservée aux administrateurs.' ); } echo '<div class="wrap"><h1>Import et tâches Infomaniak</h1>'; self::imports( true ); echo '</div>'; } );
+		foreach ( BSC_TV_Stations::choices() as $id => $label ) { add_submenu_page( 'bsc-tv', $label . ' · Le live', $label . ' · Live', 'manage_options', BSC_TV_Stations::slug( 'live', $id ), static function () use ( $id ) { BSC_TV_Stations::run( $id, array( __CLASS__, 'page' ) ); } ); }
 	}
 
 	public static function link() {
-		echo '<p><a class="button" href="' . esc_url( BSC_TV_Stations::url( 'live', 'main' ) ) . '">Chaîne 1 · Monde</a> <a class="button" href="' . esc_url( BSC_TV_Stations::url( 'live', 'fr' ) ) . '">Chaîne 2 · Français</a></p><p>Sources, catalogue et import Infomaniak communs ; programmation et musique propres à chaque chaîne.</p>';
+		echo '<p><a class="button button-primary" href="' . esc_url( admin_url( 'admin.php?page=bsc-tv-stations' ) ) . '">Tableau de bord et gestion des chaînes</a></p>';
+		foreach ( BSC_TV_Stations::choices() as $id => $label ) { echo '<a class="button" href="' . esc_url( BSC_TV_Stations::url( 'live', $id ) ) . '">' . esc_html( $label ) . '</a> '; }
 	}
 
 	public static function page() {
@@ -201,7 +202,7 @@ final class BSC_TV_Player_Admin {
 	}
 
 	public static function assets( $hook ) {
-		if ( in_array( $hook, array( 'toplevel_page_bsc-tv', 'bsc-tv_page_bsc-tv-live', 'bsc-tv_page_bsc-tv-live-fr' ), true ) ) {
+		if ( 'toplevel_page_bsc-tv' === $hook || false !== strpos( $hook, 'bsc-tv-live' ) ) {
 			wp_enqueue_style( 'bsc-tv-player-admin', BSC_TV_URL . 'assets/player-admin.css', array(), BSC_TV_VERSION );
 		}
 	}
@@ -228,8 +229,9 @@ final class BSC_TV_Player_Admin {
 		self::redirect( 'bsc-player-import' );
 	}
 
-	private static function imports() {
-		if ( 'fr' === BSC_TV_Stations::current() ) { echo '<section id="bsc-player-import"><h2>Import Infomaniak commun aux deux chaînes</h2><p>Les sources sont collectées une seule fois par jour. Les deux grilles sont ensuite actualisées séparément. Aucun second import ni tâche serveur supplémentaire à créer.</p><a href="' . esc_url( BSC_TV_Stations::url( 'live', 'main' ) . '#bsc-player-import' ) . '">Voir les tâches et bilans communs</a></section>'; return; }
+	public static function imports( $shared = false ) {
+		if ( ! current_user_can( 'manage_options' ) ) { return; }
+		if ( ! $shared && 'main' !== BSC_TV_Stations::current() ) { echo '<section id="bsc-player-import"><h2>Import Infomaniak commun aux chaînes</h2><p>Les sources sont collectées une seule fois par jour. Les grilles sont ensuite actualisées séparément. Aucun second import ni tâche serveur supplémentaire à créer.</p><a href="' . esc_url( admin_url( 'admin.php?page=bsc-tv-imports' ) ) . '">Voir les tâches et bilans communs</a></section>'; return; }
 		$state = (array) get_option( BSC_TV_Player_Import::STATE, array() );
 		$daily = (array) get_option( BSC_TV_Player_Daily::REPORT, array() );
 		if ( 'running' === ( $daily['status'] ?? '' ) && time() - $daily['started_at'] > 10 * MINUTE_IN_SECONDS ) { $daily['status'] = 'partial'; }
@@ -286,7 +288,7 @@ final class BSC_TV_Player_Admin {
 	}
 
 	private static function grid_url( $days, $id = '', $mode = '' ) {
-		$args = array( 'page' => 'bsc-tv-live' . ( 'fr' === BSC_TV_Stations::current() ? '-fr' : '' ), 'player_days' => $days );
+		$args = array( 'page' => BSC_TV_Stations::slug( 'live' ), 'player_days' => $days );
 		if ( $id ) { $args += array( 'bsc_player_slot' => $id, 'bsc_player_edit' => $mode ); }
 		return add_query_arg( $args, admin_url( 'admin.php' ) ) . ( $id ? '#bsc-player-edit-slot' : '#bsc-player-grid' );
 	}
@@ -367,7 +369,7 @@ final class BSC_TV_Player_Admin {
 	}
 
 	public static function notice() {
-		if ( in_array( $_GET['page'] ?? '', array( 'bsc-tv-live-fr', 'bsc-tv-music-fr' ), true ) && 'fr' !== BSC_TV_Stations::current() ) { BSC_TV_Stations::run( 'fr', array( __CLASS__, 'notice' ) ); return; }
+		foreach ( BSC_TV_Stations::choices() as $id => $label ) { if ( $id !== BSC_TV_Stations::current() && in_array( $_GET['page'] ?? '', array( BSC_TV_Stations::slug( 'live', $id ), BSC_TV_Stations::slug( 'music', $id ) ), true ) ) { BSC_TV_Stations::run( $id, array( __CLASS__, 'notice' ) ); return; } }
 		$key = BSC_TV_Stations::key( 'bsc_tv_player_notice_' . get_current_user_id() );
 		$text = get_transient( $key );
 		if ( $text ) {

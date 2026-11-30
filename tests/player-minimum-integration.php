@@ -41,6 +41,8 @@ grid_check( 120 === BSC_TV_Stations::run( 'fr', array( 'BSC_TV_Player', 'setting
 update_option( $fr_option, array( 'enabled' => true, 'repeat_hours' => 0, 'live_priority' => true ), false );
 grid_check( 0 === count( $requests ), 'Catalogue filtering, diagnostics and public forecasts made no external API request' );
 
+// This legacy enrichment scenario explicitly chooses the optional long-format policy.
+update_option( BSC_TV_Player::SETTINGS, array_replace( BSC_TV_Player::settings(), array( 'short_programmes' => 'filtered', 'prefer_full_programmes' => true ) ), false );
 // A resumed daily job must keep its wider window after a page of eight Shorts,
 // then return to the normal window only after eight distinct complete episodes.
 remove_all_filters( 'pre_http_request' );

@@ -14,7 +14,7 @@ final class BSC_TV_Daily_Grid {
 
 	public static function config( $input ) {
 		$input = (array) $input;
-		$config = array( 'station' => in_array( $input['station'] ?? '', array( 'both', 'main', 'fr' ), true ) ? $input['station'] : 'both' );
+		$config = array( 'station' => in_array( $input['station'] ?? '', array_merge( array( 'both', 'all' ), array_keys( BSC_TV_Stations::choices() ) ), true ) ? $input['station'] : 'both' );
 		foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now', 'show_navigation' ) as $name ) {
 			$config[ $name ] = in_array( $input[ $name ] ?? 'yes', array( 'yes', '1', 1, true ), true ) ? 'yes' : 'no';
 		}
@@ -26,6 +26,8 @@ final class BSC_TV_Daily_Grid {
 				$value = $input[ $prefix . '_' . $name ] ?? '';
 				$value = is_array( $value ) ? ( $value['url'] ?? '' ) : $value;
 				$value = is_scalar( $value ) ? BSC_TV_Content::url( $value ) : '';
+				$legacy = 'logo' === $name ? BSC_TV_URL . 'assets/media/station-' . ( 'fr' === $station ? 'fr' : 'world' ) . '.png' : ( 'fr' === $station ? BSC_TV_Display::FR_PAGE : BSC_TV_Display::LIVE_PAGE );
+				if ( $legacy === $value ) { $value = ''; }
 				$config[ $prefix . '_' . $name ] = $value ?: $brand[ 'logo' === $name ? 'logo' : 'url' ];
 			}
 		}
@@ -37,7 +39,7 @@ final class BSC_TV_Daily_Grid {
 		$config = self::config( $config );
 		$now = $now ?? time();
 		$bounds = BSC_TV_Player::day_bounds( $now, wp_timezone_string() );
-		$stations = 'both' === $config['station'] ? array( 'main', 'fr' ) : array( $config['station'] );
+		$stations = 'all' === $config['station'] ? array_keys( BSC_TV_Stations::choices() ) : ( 'both' === $config['station'] ? array_values( array_intersect( array( 'main', 'fr' ), array_keys( BSC_TV_Stations::choices() ) ) ) : array( $config['station'] ) );
 		$rows = array();
 		$poll = max( 5, min( 60, $bounds[1] - $now + 1 ) );
 		foreach ( $stations as $station ) {
@@ -63,7 +65,7 @@ final class BSC_TV_Daily_Grid {
 	public static function rest() {
 		$args = array();
 		foreach ( self::config( array() ) as $name => $value ) { $args[ $name ] = array( 'type' => 'string', 'maxLength' => 2048 ); }
-		$args['station']['enum'] = array( 'both', 'main', 'fr' );
+		$args['station']['enum'] = array_merge( array( 'both', 'all' ), array_keys( BSC_TV_Stations::choices() ) );
 		$args['link_mode']['enum'] = array( 'watch', 'source', 'none' );
 		foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now', 'show_navigation' ) as $name ) { $args[ $name ]['enum'] = array( 'yes', 'no', '1', '0', '' ); }
 		register_rest_route( 'bsc-tv/v1', '/daily-grid', array( 'methods' => WP_REST_Server::READABLE, 'permission_callback' => '__return_true', 'args' => $args, 'callback' => static function ( $request ) {
@@ -75,6 +77,7 @@ final class BSC_TV_Daily_Grid {
 
 	public static function render( $settings = array() ) {
 		$settings = (array) $settings;
+		if ( isset( $settings['station'] ) && ! in_array( $settings['station'], array( 'both', 'all' ), true ) && ! BSC_TV_Stations::valid( $settings['station'] ) ) { return '<p>Chaîne TV indisponible.</p>'; }
 		$config = self::config( $settings );
 		$data = self::programme( $config );
 		wp_enqueue_style( 'bsc-tv-daily-grid' );

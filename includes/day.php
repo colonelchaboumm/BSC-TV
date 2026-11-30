@@ -13,7 +13,7 @@ final class BSC_TV_Day {
 
 	public static function config( $input ) {
 		$input = (array) $input;
-		$result = array( 'station' => BSC_TV_Stations::valid( $input['station'] ?? 'main' ) ? ( $input['station'] ?? 'main' ) : 'main' );
+		$result = array( 'station' => BSC_TV_Stations::valid( $input['station'] ?? 'main' ) ? ( $input['station'] ?? 'main' ) : BSC_TV_Stations::default_id() );
 		foreach ( array( 'show_past', 'show_date', 'show_times', 'show_images', 'show_channel', 'show_creator', 'show_profile', 'show_badges', 'show_music', 'show_music_timing' ) as $key ) {
 			$result[ $key ] = in_array( $input[ $key ] ?? ( 'show_past' === $key ? 'no' : 'yes' ), array( 'yes', '1', 1, true ), true ) ? 'yes' : 'no';
 		}
@@ -63,6 +63,7 @@ final class BSC_TV_Day {
 
 	public static function render( $settings = array() ) {
 		$settings = (array) $settings;
+		if ( isset( $settings['station'] ) && ! BSC_TV_Stations::valid( $settings['station'] ) ) { return '<p>Chaîne TV indisponible.</p>'; }
 		wp_enqueue_style( 'bsc-tv-day' );
 		wp_enqueue_script( 'bsc-tv-day' );
 		$config = self::config( $settings );

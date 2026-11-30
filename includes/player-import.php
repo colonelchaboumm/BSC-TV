@@ -48,12 +48,12 @@ final class BSC_TV_Player_Import {
 	public static function inventory( $channels ) {
 		if ( ! $channels ) { return array(); }
 		$inventory = array(); $pool = array();
-		foreach ( array( 'main', 'fr' ) as $station ) {
+		foreach ( array_keys( BSC_TV_Stations::choices() ) as $station ) {
 			BSC_TV_Stations::run( $station, static function () use ( $station, $channels, &$inventory, &$pool ) {
 				$settings = BSC_TV_Player::settings();
 				$minimum = max( BSC_TV_Player::minimum_programme_seconds( $settings ), ! empty( $settings['prefer_full_programmes'] ) ? 5 * MINUTE_IN_SECONDS : 0 );
 				foreach ( $channels as $id => $channel ) {
-					if ( 'fr' === $station && ! BSC_TV_Stations::allows_channel( $id, $channel['data'] ) ) { continue; }
+					if ( ! BSC_TV_Stations::allows_channel( $id, $channel['data'] ) ) { continue; }
 					$inventory[ $id ] = array( 'minimum_duration' => max( $minimum, $inventory[ $id ]['minimum_duration'] ?? 0 ), 'usable_keys' => array() );
 				}
 				$pool += BSC_TV_Player::media();

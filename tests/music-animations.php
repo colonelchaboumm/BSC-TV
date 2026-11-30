@@ -75,7 +75,7 @@ $fr_urls = BSC_TV_Stations::run( 'fr', array( 'BSC_TV_Player', 'loading_animatio
 animation_check( 4 === count( $fr_urls ) && false !== strpos( $fr_urls[0], 'ident-circus.mp4' ) && ! array_intersect( $loading_urls, $fr_urls ), 'Each antenna uses its own animation library' );
 $empty_config = $loading_config; $empty_config['animation_ids'] = array();
 update_option( BSC_TV_Music::SETTINGS, $empty_config );
-animation_check( $fr_urls === BSC_TV_Player::loading_animations(), 'An empty custom library safely falls back to the four supplied films' );
+animation_check( array() === BSC_TV_Player::loading_animations(), 'An intentionally empty custom library does not re-enable removed supplied films' );
 animation_check( false === strpos( wp_json_encode( BSC_TV_Player::loading_animations() ), 'transition.mp4' ), 'The historic unique logo film is no longer a default candidate' );
 $fixed_loading = BSC_TV_Player::render( array( 'show_poster' => 'no', 'transition_mode' => 'custom', 'transition_video' => array( 'url' => 'https://example.com/fixed.webm' ) ) );
 animation_check( false !== strpos( $fixed_loading, 'data-fixed="1"' ) && false !== strpos( $fixed_loading, 'data-src="https://example.com/fixed.webm"' ), 'An explicitly selected fixed Elementor mode stays available' );
