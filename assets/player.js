@@ -734,6 +734,28 @@
 			if (!instances.has(root)) instances.set(root, new Television(root));
 		}
 	}
+	// Opt-in lifecycle for the composite; standalone widgets do not call this API.
+	window.BSCTVStudioLifecycle = window.BSCTVStudioLifecycle || {};
+	window.BSCTVStudioLifecycle.player = {
+		unmount(scope, detail = {}) {
+			if (!scope?.matches?.('[data-bsc-studio]')) return;
+			for (const root of scope.querySelectorAll('[data-bsc-player]')) {
+				const player = instances.get(root);
+				if (player && detail.playback) Object.assign(detail.playback, { muted: player.muted, volume: player.volume, customized: !!player.audioCustomized, joined: player.joined });
+				player?.dispose(); instances.delete(root);
+			}
+		},
+		mount(scope, detail = {}) {
+			if (!scope?.matches?.('[data-bsc-studio]')) return;
+			init(scope);
+			for (const root of scope.querySelectorAll('[data-bsc-player]')) {
+				const player = instances.get(root), audio = detail.playback;
+				if (player && audio && typeof audio.muted === 'boolean') { player.muted = audio.muted; player.volume = Math.max(0, Math.min(100, Number(audio.volume) || 0)); player.audioCustomized = audio.customized; }
+				if (detail.play && player) player.join();
+			}
+		},
+	};
+
 	let elementorBound = false;
 	function bindElementor() {
 		if (elementorBound || !window.elementorFrontend?.hooks) return;
