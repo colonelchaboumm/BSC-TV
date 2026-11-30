@@ -142,10 +142,11 @@ final class BSC_TV_Player_Live {
 		$music = $settings['music'] ?? array();
 		$animations = BSC_TV_Music::animations( $music + array( 'bundled_animation' => true, 'animation_ids' => array() ) );
 		foreach ( array( 'entry_video', 'exit_video' ) as $phase ) {
-			$asset = ! empty( $music[ $phase ] ) ? BSC_TV_Music::animation_asset( $music[ $phase ] ) : null;
+			$asset = ( ! isset( $music['animations_enabled'] ) || $music['animations_enabled'] ) && ! empty( $music[ $phase ] ) ? BSC_TV_Music::animation_asset( $music[ $phase ] ) : null;
 			if ( $asset && ! in_array( $asset['url'], array_column( $animations, 'url' ), true ) ) { $animations[] = $asset; }
 		}
-		if ( ! $animations ) { $animations = BSC_TV_Music::animations( array( 'bundled_animation' => true, 'animation_ids' => array() ) ); }
+		// An intentionally empty library stays empty, including during a delayed live.
+		if ( ! $animations ) { $animations = array( array( 'url' => '', 'duration' => 30 ) ); }
 		$cycle = max( 1, array_sum( array_column( $animations, 'duration' ) ) );
 		$elapsed = max( 0, $now - $item['start'] );
 		$start = $item['start'] + intdiv( $elapsed, $cycle ) * $cycle;
@@ -158,7 +159,7 @@ final class BSC_TV_Player_Live {
 		$identity['entry_text'] = ! empty( $item['relay_until'] ) ? 'Pause musicale · reprise au programme suivant' : 'Le direct va commencer';
 		$identity['standby_key'] = $item['key'];
 		$identity['standby_start'] = $item['start'];
-		$identity['logo'] = ! empty( $music['logo'] ) ? wp_get_attachment_image_url( $music['logo'], 'large' ) : '';
+		$identity['logo'] = ! empty( $music['logo'] ) && ( ! isset( $music['animations_enabled'] ) || $music['animations_enabled'] ) ? wp_get_attachment_image_url( $music['logo'], 'large' ) : '';
 		$deadline = $item['relay_until'] ?? $item['expected_start'] + BSC_TV_Player_Live_Music::WAIT_MINUTES * MINUTE_IN_SECONDS;
 		return array( 'key' => $item['key'] . ':' . $start, 'title' => ! empty( $item['relay_until'] ) ? 'Pause musicale BSC' : $item['title'], 'creator' => '', 'avatar' => '', 'profile_url' => '', 'image' => $item['image'] ?? '', 'url' => '', 'resource' => array( 'platform' => 'identity', 'id' => 'waiting' ), 'standby' => true, 'waiting_music' => ! empty( $item['relay_until'] ), 'live' => false, 'music' => false, 'music_phase' => 'entry', 'identity' => $identity, 'start' => $start, 'end' => min( $start + $animation['duration'], $deadline ), 'expected_start' => $item['expected_start'], 'offset' => $now - $start, 'new' => false, 'premiere' => false );
 	}

@@ -63,7 +63,7 @@ final class BSC_TV_Player_Widget extends Elementor\Widget_Base {
 
 		$this->start_controls_section( 'player_style', array( 'label' => 'Lecteur et habillage', 'tab' => Controls_Manager::TAB_STYLE ) );
 		$this->add_responsive_control( 'ratio', array( 'label' => 'Format du lecteur', 'type' => Controls_Manager::SELECT, 'options' => array( '16 / 9' => '16:9', '4 / 3' => '4:3', '21 / 9' => '21:9' ), 'default' => '16 / 9', 'selectors' => array( $root => '--bsc-player-ratio: {{VALUE}};' ) ) );
-		$this->add_control( 'poster_fit', array( 'label' => 'Cadrage de l’image avant lecture', 'type' => Controls_Manager::SELECT, 'options' => array( 'cover' => 'Remplir l’écran', 'contain' => 'Afficher l’image entière' ), 'default' => 'cover', 'condition' => array( 'show_poster' => 'yes' ), 'selectors' => array( $root => '--bsc-player-poster-fit: {{VALUE}};' ) ) );
+		$this->add_control( 'poster_fit', array( 'label' => 'Cadrage de l’image avant lecture', 'type' => Controls_Manager::SELECT, 'options' => array( 'cover' => 'Remplir l’écran', 'contain' => 'Afficher l’image entière' ), 'default' => 'contain', 'condition' => array( 'show_poster' => 'yes' ), 'selectors' => array( $root => '--bsc-player-poster-fit: {{VALUE}};' ) ) );
 		$this->add_control( 'transition_fit', array( 'label' => 'Cadrage de l’animation', 'type' => Controls_Manager::SELECT, 'options' => array( 'contain' => 'Afficher toute l’animation', 'cover' => 'Remplir l’écran' ), 'default' => 'contain', 'condition' => array( 'transition_enabled' => 'yes' ), 'selectors' => array( $root => '--bsc-player-transition-fit: {{VALUE}};' ) ) );
 		$this->size( 'gap', 'Espacements', '--bsc-player-gap', 0, 48 );
 		$this->size( 'radius', 'Arrondi du conteneur', '--bsc-player-radius', 0, 48 );

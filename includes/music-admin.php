@@ -6,7 +6,7 @@ require_once __DIR__ . '/music-playlist.php';
 final class BSC_TV_Music_Admin {
 	public static function register() {
 		BSC_TV_Music_Playlist::register();
-		add_action( 'admin_menu', static function () { add_submenu_page( 'bsc-tv', 'Chaîne 1 · Musique', '1 · Musique', 'manage_options', 'bsc-tv-music', array( __CLASS__, 'page' ) ); add_submenu_page( 'bsc-tv', 'Chaîne 2 · Musique', '2 · Musique FR', 'manage_options', 'bsc-tv-music-fr', static function () { BSC_TV_Stations::run( 'fr', array( __CLASS__, 'page' ) ); } ); }, 20 );
+		add_action( 'admin_menu', static function () { foreach ( BSC_TV_Stations::choices() as $id => $label ) { add_submenu_page( 'bsc-tv', $label . ' · Musique', $label . ' · Musique', 'manage_options', BSC_TV_Stations::slug( 'music', $id ), static function () use ( $id ) { BSC_TV_Stations::run( $id, array( __CLASS__, 'page' ) ); } ); } }, 20 );
 		add_action( 'admin_post_bsc_tv_music_settings', array( __CLASS__, 'settings' ) );
 		add_action( 'admin_post_bsc_tv_music_clip', array( __CLASS__, 'clip' ) );
 		add_action( 'admin_post_bsc_tv_music_bulk', array( __CLASS__, 'bulk' ) );
@@ -173,7 +173,7 @@ final class BSC_TV_Music_Admin {
 	private static function input( $name, $label, $value, $type = 'text', $extra = '' ) {
 		echo '<p><label>' . esc_html( $label ) . '<br><input class="regular-text" name="' . esc_attr( $name ) . '" type="' . esc_attr( $type ) . '" value="' . esc_attr( $value ) . '" ' . $extra . '></label></p>';
 	}
-	private static function checkbox( $name, $label, $checked ) { echo '<p><label><input type="checkbox" name="' . esc_attr( $name ) . '" value="1" ' . checked( $checked, true, false ) . '> ' . esc_html( $label ) . '</label></p>'; }
+	private static function checkbox( $name, $label, $checked, $value = '1' ) { echo '<p><label><input type="checkbox" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '" ' . checked( $checked, true, false ) . '> ' . esc_html( $label ) . '</label></p>'; }
 	private static function select( $name, $label, $value, $choices ) {
 		echo '<p><label>' . esc_html( $label ) . '<br><select name="' . esc_attr( $name ) . '">';
 		foreach ( $choices as $id => $text ) { echo '<option value="' . esc_attr( $id ) . '" ' . selected( $value, $id, false ) . '>' . esc_html( $text ) . '</option>'; }
@@ -215,6 +215,7 @@ final class BSC_TV_Music_Admin {
 			self::select( 'music[bands][' . $id . '][category]', 'Jouer les clips de la catégorie', $band['category'], $names ); echo '</fieldset>';
 		}
 		echo '</section><section id="music-identity"><h2>Identité visuelle</h2><p>Après une émission ayant atteint le seuil, les animations d’entrée et de sortie sont choisies aléatoirement pour l’interlude musical. Leur durée complète est réservée dans la grille. Le choix est partagé par tous les visiteurs.</p>';
+		echo '<input type="hidden" name="music[animations_enabled]" value="0">'; self::checkbox( 'music[animations_enabled]', 'Activer les transitions vidéo BSC', $config['animations_enabled'] );
 		self::media( 'logo', 'Logo officiel BSC', $config['logo'], 'image' );
 		echo '<input type="hidden" name="music[animation_audio_enabled]" value="0">';
 		self::checkbox( 'music[animation_audio_enabled]', 'Musique pendant les animations BSC et l’attente d’un direct', $config['animation_audio_enabled'] );
@@ -222,13 +223,15 @@ final class BSC_TV_Music_Admin {
 		self::input( 'music[animation_audio_volume]', 'Volume de la musique des animations (%)', $config['animation_audio_volume'], 'number', 'min="0" max="100"' );
 		echo '<p class="description" data-animation-audio-default data-url="' . esc_url( BSC_TV_URL . 'assets/media/animation-soundtrack.mp3' ) . '">Sans fichier personnalisé, utilise The Mountain · Soft Inspirational. La musique boucle sans repartir au changement d’animation pendant l’attente d’un direct. Elle s’arrête au début des programmes. Le son et le volume du lecteur restent prioritaires.</p>';
 		echo '<input type="hidden" name="music[bundled_animation]" value="0">'; self::checkbox( 'music[bundled_animation]', 'Inclure les animations BSC fournies : Manège, Lune, Poussin et Chevalier', $config['bundled_animation'] );
+		echo '<input type="hidden" name="music[bundled_ids][]" value="">';
+		foreach ( BSC_TV_Music::animations( array( 'bundled_animation' => true ) ) as $asset ) { self::checkbox( 'music[bundled_ids][]', $asset['name'], in_array( $asset['id'], $config['bundled_ids'], true ), $asset['id'] ); }
 		echo '<div class="bsc-music-animations" data-music-animations><h3>Bibliothèque d’animations aléatoires</h3><p>Les quatre films BSC fournis durent environ 10 secondes (11 secondes réservées chacune). Ajoutez d’autres vidéos depuis la médiathèque pour varier les animations. Maximum : 50 vidéos personnalisées, de 120 secondes chacune.</p><input type="hidden" name="music[animation_ids][]" value="0"><ul data-animation-list>';
 		foreach ( $config['animation_ids'] as $animation_id ) {
 			$asset = BSC_TV_Music::animation_asset( $animation_id );
 			echo '<li data-animation-item data-id="' . esc_attr( $animation_id ) . '" data-url="' . esc_url( $asset['url'] ?? '' ) . '" data-duration="' . esc_attr( $asset['duration'] ?? 0 ) . '"><input type="hidden" name="music[animation_ids][]" value="' . esc_attr( $animation_id ) . '"><span>' . esc_html( get_the_title( $animation_id ) . ( $asset ? ' · ' . $asset['duration'] . ' s' : ' · vidéo ou durée non exploitable : ignorée' ) ) . '</span> <button type="button" class="button" data-animation-remove>Retirer</button></li>';
 		}
 		echo '</ul><button type="button" class="button" data-animation-add>Ajouter des animations</button><p data-animation-status role="status"></p><div data-bundled-animations hidden>';
-		foreach ( BSC_TV_Music::animations( array( 'bundled_animation' => true, 'animation_ids' => array() ) ) as $asset ) { echo '<span data-bundled-animation data-url="' . esc_url( $asset['url'] ) . '" data-duration="' . esc_attr( $asset['duration'] ) . '"></span>'; }
+		foreach ( BSC_TV_Music::animations( array( 'bundled_animation' => true, 'animation_ids' => array() ) ) as $asset ) { echo '<span data-bundled-animation data-id="' . esc_attr( $asset['id'] ) . '" data-url="' . esc_url( $asset['url'] ) . '" data-duration="' . esc_attr( $asset['duration'] ) . '"></span>'; }
 		echo '</div></div><p>Les vidéos ci-dessous sont des remplacements fixes facultatifs. Retirez-les pour utiliser le tirage aléatoire sur la phase correspondante.</p>';
 		self::media( 'entry_video', 'Vidéo d’entrée fixe (facultative)', $config['entry_video'], 'video' ); self::media( 'exit_video', 'Vidéo de sortie fixe (facultative)', $config['exit_video'], 'video' );
 		foreach ( array( 'entry' => 'Durée d’entrée de secours (secondes)', 'exit' => 'Durée de sortie de secours (secondes)' ) as $key => $label ) { self::input( 'music[' . $key . ']', $label, $config[ $key ], 'number', 'min="1" max="30" required' ); }
@@ -262,11 +265,11 @@ final class BSC_TV_Music_Admin {
 		foreach ( array_slice( $clips, ( $page - 1 ) * 25, 25, true ) as $clip_id => $row ) {
 			$stat = $state['music_stats'][ $clip_id ] ?? array();
 			echo '<tr><th scope="row" class="check-column"><input type="checkbox" form="bsc-music-bulk" name="bulk[ids][]" value="' . esc_attr( $clip_id ) . '" data-music-selection aria-label="' . esc_attr( 'Sélectionner ' . $row['artist'] . ' — ' . $row['title'] ) . '"></th>';
-			echo '<td><strong>' . esc_html( $row['artist'] . ' — ' . $row['title'] ) . '</strong><br>' . esc_html( ( $row['year'] ?? '' ) . ' · ' . ( $row['duration'] ?? 0 ) . ' s · ' . ( $row['channel'] ?? '' ) ) . '</td><td>' . esc_html( implode( ', ', array_intersect_key( $names, array_flip( $row['categories'] ?? array() ) ) ) ) . '</td><td>' . esc_html( ( BSC_TV_Music::approved( $row ) && BSC_TV_Music::in_selection( $row ) ) ? 'Prêt à diffuser' : 'Non diffusable' ) . '<br>' . esc_html( ( ! empty( $row['active'] ) ? 'Actif' : 'Inactif' ) . ' · ' . ( $row['rights'] ?? 'pending' ) . ' · ' . ( $row['availability'] ?? 'unchecked' ) ) . '</td><td>' . esc_html( ( $stat['plays'] ?? 0 ) . ' diffusion(s)' ) . '<br>' . esc_html( empty( $stat['last'] ) ? 'Jamais' : wp_date( 'd/m/Y H:i', $stat['last'], new DateTimeZone( 'Europe/Paris' ) ) ) . '</td><td><a class="button" href="' . esc_url( add_query_arg( array( 'page' => 'bsc-tv-music' . ( 'fr' === BSC_TV_Stations::current() ? '-fr' : '' ), 'clip_id' => $clip_id ), admin_url( 'admin.php' ) ) . '#music-library' ) . '">Modifier</a> <a class="button" href="' . esc_url( $row['url'] ) . '" target="_blank" rel="noopener">Prévisualiser sur YouTube</a>';
+			echo '<td><strong>' . esc_html( $row['artist'] . ' — ' . $row['title'] ) . '</strong><br>' . esc_html( ( $row['year'] ?? '' ) . ' · ' . ( $row['duration'] ?? 0 ) . ' s · ' . ( $row['channel'] ?? '' ) ) . '</td><td>' . esc_html( implode( ', ', array_intersect_key( $names, array_flip( $row['categories'] ?? array() ) ) ) ) . '</td><td>' . esc_html( ( BSC_TV_Music::approved( $row ) && BSC_TV_Music::in_selection( $row ) ) ? 'Prêt à diffuser' : 'Non diffusable' ) . '<br>' . esc_html( ( ! empty( $row['active'] ) ? 'Actif' : 'Inactif' ) . ' · ' . ( $row['rights'] ?? 'pending' ) . ' · ' . ( $row['availability'] ?? 'unchecked' ) ) . '</td><td>' . esc_html( ( $stat['plays'] ?? 0 ) . ' diffusion(s)' ) . '<br>' . esc_html( empty( $stat['last'] ) ? 'Jamais' : wp_date( 'd/m/Y H:i', $stat['last'], new DateTimeZone( 'Europe/Paris' ) ) ) . '</td><td><a class="button" href="' . esc_url( add_query_arg( array( 'page' => BSC_TV_Stations::slug( 'music' ), 'clip_id' => $clip_id ), admin_url( 'admin.php' ) ) . '#music-library' ) . '">Modifier</a> <a class="button" href="' . esc_url( $row['url'] ) . '" target="_blank" rel="noopener">Prévisualiser sur YouTube</a>';
 			self::form( 'bsc_tv_music_clip' ); echo '<input type="hidden" name="clip_id" value="' . esc_attr( $clip_id ) . '"><button class="button" name="operation" value="' . ( empty( $row['active'] ) ? 'activate' : 'deactivate' ) . '">' . ( empty( $row['active'] ) ? 'Activer' : 'Désactiver' ) . '</button> <button class="button" name="operation" value="refresh">Vérifier les métadonnées</button> <button class="button" name="operation" value="delete" data-music-delete>Supprimer</button></form></td></tr>';
 		}
 		echo '</tbody></table></div><p>';
-		for ( $n = 1; $n <= ceil( count( $clips ) / 25 ); ++$n ) { echo '<a class="button" href="' . esc_url( add_query_arg( array( 'page' => 'bsc-tv-music' . ( 'fr' === BSC_TV_Stations::current() ? '-fr' : '' ), 'music_page' => $n ), admin_url( 'admin.php' ) ) . '#music-library' ) . '">' . esc_html( $n ) . '</a> '; }
+		for ( $n = 1; $n <= ceil( count( $clips ) / 25 ); ++$n ) { echo '<a class="button" href="' . esc_url( add_query_arg( array( 'page' => BSC_TV_Stations::slug( 'music' ), 'music_page' => $n ), admin_url( 'admin.php' ) ) . '#music-library' ) . '">' . esc_html( $n ) . '</a> '; }
 		echo '</p></section>';
 	}
 	private static function bulk_form( $names, $total ) {

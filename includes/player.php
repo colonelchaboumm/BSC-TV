@@ -33,12 +33,12 @@ final class BSC_TV_Player {
 	}
 
 	public static function settings() {
-		$defaults = 'fr' === BSC_TV_Stations::current() ? array( 'enabled' => false, 'recent' => 'rotation', 'live_priority' => true ) : array();
+		$defaults = 'main' !== BSC_TV_Stations::current() ? array( 'enabled' => false, 'recent' => 'rotation', 'live_priority' => true ) : array();
 		$input = (array) get_option( BSC_TV_Stations::key( self::SETTINGS ), $defaults );
-		$shorts = in_array( $input['short_programmes'] ?? '', array( 'mixed', 'filtered' ), true ) ? $input['short_programmes'] : ( 'fr' === BSC_TV_Stations::current() ? 'mixed' : 'filtered' );
+		$shorts = in_array( $input['short_programmes'] ?? '', array( 'mixed', 'filtered' ), true ) ? $input['short_programmes'] : 'mixed';
 		return array(
 			'enabled' => ! empty( $input['enabled'] ),
-			'watch_url' => is_scalar( $input['watch_url'] ?? null ) ? BSC_TV_Content::url( $input['watch_url'] ) : ( 'main' === BSC_TV_Stations::current() ? BSC_TV_Display::LIVE_PAGE : '' ),
+			'watch_url' => is_scalar( $input['watch_url'] ?? null ) ? BSC_TV_Content::url( $input['watch_url'] ) : BSC_TV_Stations::brand( BSC_TV_Stations::current() )['url'],
 			'recent' => in_array( $input['recent'] ?? '', array( 'strong', 'balanced', 'rotation' ), true ) ? $input['recent'] : 'strong',
 			'live_priority' => ! empty( $input['live_priority'] ),
 			'live_clock' => true,
@@ -200,7 +200,7 @@ final class BSC_TV_Player {
 				$channel_id = 1 === count( $matches ) ? key( $matches ) : 0;
 			}
 			$channel = $channels[ $channel_id ] ?? array();
-			if ( 'fr' === BSC_TV_Stations::current() && ( ! $channel || ! BSC_TV_Stations::allows_show( $video ) ) ) { continue; }
+			if ( ( 'main' !== BSC_TV_Stations::current() && ! $channel ) || ! BSC_TV_Stations::allows_show( $video ) ) { continue; }
 			if ( ! empty( $data['channel_id'] ) && ! $channel ) {
 				continue;
 			}
@@ -275,6 +275,10 @@ final class BSC_TV_Player {
 
 	public static function media() {
 		return self::catalogue()['pool'];
+	}
+	public static function statistics() {
+		$catalogue = self::base_catalogue();
+		return array( 'sources' => count( $catalogue['channels'] ), 'replays' => count( $catalogue['pool'] ), 'shorts' => count( array_filter( $catalogue['pool'], static function ( $row ) { return $row['duration'] <= 180; } ) ) );
 	}
 
 	/** Enrich at most 50 already-known archives in the existing daily videos.list batch. */
@@ -655,7 +659,6 @@ final class BSC_TV_Player {
 	/** Public video references only; music activation is independent of loading animations. */
 	public static function loading_animations() {
 		$choices = BSC_TV_Music::animations();
-		if ( ! $choices ) { $choices = BSC_TV_Music::animations( array( 'bundled_animation' => true, 'animation_ids' => array() ) ); }
 		return array_values( array_column( $choices, 'url' ) );
 	}
 
@@ -668,6 +671,7 @@ final class BSC_TV_Player {
 			return $result;
 		}
 		$result['loading_animations'] = self::loading_animations();
+		$result['animations_enabled'] = $settings['music']['animations_enabled'];
 		$result['animation_soundtrack'] = BSC_TV_Music::soundtrack( $settings['music'] );
 		$catalogue = self::catalogue();
 		$state = (array) get_option( BSC_TV_Stations::key( self::STATE ), array() );
@@ -811,7 +815,7 @@ final class BSC_TV_Player {
 		wp_enqueue_style( 'bsc-tv-player' );
 		wp_enqueue_script( 'bsc-tv-player' );
 		$settings = (array) $settings;
-		if ( 'fr' === BSC_TV_Stations::current() && 'BSC TV · Live 24/7' === ( $settings['title'] ?? '' ) ) { $settings['title'] = BSC_TV_Stations::choices()['fr']; }
+		if ( 'main' !== BSC_TV_Stations::current() && 'BSC TV · Live 24/7' === ( $settings['title'] ?? '' ) ) { $settings['title'] = BSC_TV_Stations::brand( BSC_TV_Stations::current() )['name']; }
 		// Empty legacy autoplay settings follow the new automatic default.
 		$settings['start_mode'] = $settings['start_mode'] ?? ( in_array( $settings['autoplay'] ?? null, array( 'no', '0', 0, false ), true ) ? 'click' : 'auto' );
 		$defaults = array_fill_keys( array( 'show_logo', 'show_avatar', 'show_poster', 'show_creator', 'show_title', 'show_profile', 'show_next', 'show_progress', 'show_times', 'show_on_air', 'show_live', 'show_new', 'show_premiere', 'show_replay', 'show_publication', 'show_music', 'show_music_meta' ), 'yes' );
@@ -825,7 +829,8 @@ final class BSC_TV_Player {
 		if ( self::obsolete_animation( $transition_url ) ) { $transition_url = ''; }
 		$transition_fixed = 'custom' === $settings['transition_mode'] && (bool) $transition_url;
 		$transition_sources = $transition_fixed ? array( $transition_url ) : self::loading_animations();
-		$transition_url = $transition_sources[0];
+		if ( ! BSC_TV_Music::settings()['animations_enabled'] ) { $transition_fixed = false; $transition_sources = array(); }
+		$transition_url = $transition_sources[0] ?? '';
 		$transition_timeout = is_numeric( $settings['transition_timeout'] ) ? max( 5, min( 60, (int) $settings['transition_timeout'] ) ) : 20;
 		$animation_soundtrack = BSC_TV_Music::soundtrack();
 		ob_start();

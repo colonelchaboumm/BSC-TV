@@ -31,7 +31,7 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 			'label' => 'Chaînes à afficher',
 			'type' => Controls_Manager::SELECT,
 			'default' => 'both',
-			'options' => array( 'both' => 'World et France · une ligne par chaîne', 'main' => 'Brewers Television World', 'fr' => 'Brewers Television France' ),
+			'options' => array( 'both' => 'World et France · une ligne par chaîne', 'all' => 'Toutes les chaînes · une ligne par chaîne' ) + BSC_TV_Stations::choices(),
 		) );
 		foreach ( array(
 			'show_past' => 'Afficher aussi les programmes déjà diffusés',
@@ -51,10 +51,10 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 			'default' => 'watch',
 			'options' => array( 'watch' => 'Page du live de la chaîne sur votre site', 'source' => 'Plateforme d’origine', 'none' => 'Aucun lien' ),
 		) );
-		$this->add_control( 'world_watch_url', array( 'label' => 'Page du live World', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => $world['url'] ), 'condition' => array( 'link_mode' => 'watch', 'station' => array( 'both', 'main' ) ) ) );
-		$this->add_control( 'fr_watch_url', array( 'label' => 'Page du live France', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => $france['url'] ), 'condition' => array( 'link_mode' => 'watch', 'station' => array( 'both', 'fr' ) ) ) );
-		$this->add_control( 'world_logo', array( 'label' => 'Logo World', 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $world['logo'] ), 'condition' => array( 'station' => array( 'both', 'main' ) ) ) );
-		$this->add_control( 'fr_logo', array( 'label' => 'Logo France', 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $france['logo'] ), 'condition' => array( 'station' => array( 'both', 'fr' ) ) ) );
+		$this->add_control( 'world_watch_url', array( 'label' => 'Page du live World', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => $world['url'] ), 'condition' => array( 'link_mode' => 'watch', 'station' => array( 'both', 'all', 'main' ) ) ) );
+		$this->add_control( 'fr_watch_url', array( 'label' => 'Page du live France', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => $france['url'] ), 'condition' => array( 'link_mode' => 'watch', 'station' => array( 'both', 'all', 'fr' ) ) ) );
+		$this->add_control( 'world_logo', array( 'label' => 'Logo World', 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $world['logo'] ), 'condition' => array( 'station' => array( 'both', 'all', 'main' ) ) ) );
+		$this->add_control( 'fr_logo', array( 'label' => 'Logo France', 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $france['logo'] ), 'condition' => array( 'station' => array( 'both', 'all', 'fr' ) ) ) );
 		$this->add_control( 'grid_help', array( 'type' => Controls_Manager::RAW_HTML, 'raw' => 'Chaque ligne suit la programmation de sa chaîne dans BSC TV → Le live. Utilisez les flèches ou faites défiler horizontalement pour parcourir la journée. Dans Style → Dimensions et contours, augmentez la largeur d’une heure pour agrandir les programmes.', 'content_classes' => 'elementor-panel-alert elementor-panel-alert-info' ) );
 		$this->end_controls_section();
 

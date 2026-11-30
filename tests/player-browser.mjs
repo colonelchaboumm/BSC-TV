@@ -250,7 +250,7 @@ clip.dataset.fixed = '0'; clip.dataset.sources = '{broken-json'; clip.dataset.sr
 loadingAnimations = [];
 response = snapshot(programme('youtube:legacy-film', 'youtube', 'aqz-KE-bpKQ', { start: epoch + 6300, end: epoch + 9900 }));
 await document.fire('visibilitychange'); await settle();
-check(clip.src === 'https://bsc.example/legacy-safe.mp4', 'An older cached markup remains playable when optional library data is absent or malformed');
+check(clip.src !== 'https://bsc.example/legacy-safe.mp4' && root.nodes.get('[data-player-transition]').hidden, 'An explicitly empty live library disables cached transitions');
 // Official live-player failures use the server's station-local beer backup.
 holdYouTube = false; holdTwitch = false; blocked = false;
 const recoveryNow = epoch + clockMs / 1000;

@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.32.0 · Tableau de bord et gestion des chaînes** : création, identité, langue, sources, programmation et musique indépendantes pour World, France et les nouvelles antennes. Suppression réversible par corbeille. Sélection de chaque animation BSC fournie, ajout/retrait des vidéos de la médiathèque et désactivation des transitions sans réapparition automatique. Les formats courts sont admis par défaut sur World comme France, avec leur durée exacte et la TV synchronisée ; l’image d’attente s’affiche entière par défaut. La grille du jour propose aussi toutes les chaînes. [Utilisation du tableau de bord](STATIONS.md).
+
 **1.31.0 · Historique YouTube complet et Shorts** : reconnaissance des liens `/shorts/`, import de toutes les publications publiques disponibles, progression durable par source et reprise aux prochains passages quotidiens Infomaniak. Les nouveautés sont vérifiées pendant le rattrapage ; la limite de 100 pages reporte la suite sans déclarer la chaîne terminée. France mélange désormais les formats courts et les émissions longues par défaut. La période limitée et les filtres de durée restent des choix facultatifs. [Import, progression et réglages](IMPORT_HISTORY.md).
 
 **1.30.2 · Défilement de la grille du jour** : flèches gauche/droite, barre horizontale et cases élargies pour parcourir les programmes sans compacter toute la journée. Les logos restent fixes. Navigation, icônes et largeur horaire sont personnalisables dans Elementor. [Utilisation](DAILY_GRID.md).

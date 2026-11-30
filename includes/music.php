@@ -38,6 +38,8 @@ final class BSC_TV_Music {
 			'live_policy' => 'finish' === ( $input['live_policy'] ?? '' ) ? 'finish' : 'interrupt',
 			'entry' => max( 1, min( 30, (int) ( $input['entry'] ?? 3 ) ) ), 'exit' => max( 1, min( 30, (int) ( $input['exit'] ?? 3 ) ) ),
 			'bundled_animation' => ! isset( $input['bundled_animation'] ) || ! empty( $input['bundled_animation'] ),
+			'animations_enabled' => ! isset( $input['animations_enabled'] ) || ! empty( $input['animations_enabled'] ),
+			'bundled_ids' => array_values( array_intersect( array( 'circus', 'moon', 'chick', 'knight' ), isset( $input['bundled_ids'] ) ? (array) $input['bundled_ids'] : array( 'circus', 'moon', 'chick', 'knight' ) ) ),
 			'animation_ids' => array_values( $animation_ids ),
 			'animation_audio_enabled' => ! isset( $input['animation_audio_enabled'] ) || ! empty( $input['animation_audio_enabled'] ),
 			'animation_audio_id' => absint( $input['animation_audio_id'] ?? 0 ),
@@ -55,7 +57,7 @@ final class BSC_TV_Music {
 	public static function soundtrack( $settings = null ) {
 		$settings = self::normalize( $settings ?? self::settings() );
 		$url = '';
-		if ( $settings['animation_audio_enabled'] ) {
+		if ( $settings['animation_audio_enabled'] && $settings['animations_enabled'] ) {
 			$id = $settings['animation_audio_id'];
 			$post = $id ? get_post( $id ) : null;
 			if ( $post && 'attachment' === $post->post_type && 'inherit' === $post->post_status && ! $post->post_password && 0 === strpos( (string) get_post_mime_type( $id ), 'audio/' ) ) { $url = BSC_TV_Content::url( wp_get_attachment_url( $id ) ); }
@@ -124,12 +126,14 @@ final class BSC_TV_Music {
 	}
 	public static function animations( $settings = null ) {
 		$settings = $settings ?? self::settings();
+		if ( isset( $settings['animations_enabled'] ) && ! $settings['animations_enabled'] ) { return array(); }
 		$choices = array();
 		if ( $settings['bundled_animation'] ) {
 			$choices[] = array( 'id' => 'circus', 'url' => BSC_TV_URL . 'assets/media/ident-circus.mp4', 'duration' => 11, 'name' => 'BSC · Manège' );
 			$choices[] = array( 'id' => 'moon', 'url' => BSC_TV_URL . 'assets/media/ident-moon.mp4', 'duration' => 11, 'name' => 'BSC · Lune' );
 			$choices[] = array( 'id' => 'chick', 'url' => BSC_TV_URL . 'assets/media/ident-chick.mp4', 'duration' => 11, 'name' => 'BSC · Poussin' );
 			$choices[] = array( 'id' => 'knight', 'url' => BSC_TV_URL . 'assets/media/ident-knight.mp4', 'duration' => 11, 'name' => 'BSC · Chevalier' );
+			if ( isset( $settings['bundled_ids'] ) ) { $choices = array_values( array_filter( $choices, static function ( $asset ) use ( $settings ) { return in_array( $asset['id'], $settings['bundled_ids'], true ); } ) ); }
 		}
 		foreach ( $settings['animation_ids'] ?? array() as $id ) {
 			$asset = self::animation_asset( $id );
@@ -158,11 +162,12 @@ final class BSC_TV_Music {
 			if ( empty( $state['vod']['music'] ) || 'finish' !== $settings['disable_policy'] ) { return array(); }
 		}
 		$identity = array_intersect_key( $settings, array_flip( array( 'background', 'color', 'animation', 'show_text', 'sound', 'entry_text', 'exit_text' ) ) );
-		$entry = self::animation_asset( $settings['entry_video'], $settings['entry'] ); $exit = self::animation_asset( $settings['exit_video'], $settings['exit'] );
+		$entry = $settings['animations_enabled'] ? self::animation_asset( $settings['entry_video'], $settings['entry'] ) : null; $exit = $settings['animations_enabled'] ? self::animation_asset( $settings['exit_video'], $settings['exit'] ) : null;
 		$identity += array( 'logo' => self::media_url( $settings['logo'], 'image' ), 'entry_video' => $entry['url'] ?? '', 'exit_video' => $exit['url'] ?? '' );
 		$choices = self::animations( $settings );
 		$minimum = $choices ? min( array_column( $choices, 'duration' ) ) : null;
 		$entry_duration = $entry['duration'] ?? $minimum ?? $settings['entry']; $exit_duration = $exit['duration'] ?? $minimum ?? $settings['exit'];
+		if ( ! $settings['animations_enabled'] ) { $entry_duration = 0; $exit_duration = 0; $identity['logo'] = ''; $identity['show_text'] = false; }
 		$pool = array();
 		foreach ( self::clips() as $id => $clip ) {
 			if ( ! self::approved( $clip ) || ! self::in_selection( $clip, $settings ) ) { continue; }

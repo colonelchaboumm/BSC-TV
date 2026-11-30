@@ -1,0 +1,19 @@
+.bsc-stations-dashboard { max-width: 1600px; }
+.bsc-stations-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 490px), 1fr)); gap: 20px; margin: 20px 0; }
+.bsc-stations-card, .bsc-stations-global { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 20px; margin-block: 16px; min-width: 0; }
+.bsc-stations-card { border-top: 5px solid var(--station-color); margin: 0; }
+.bsc-stations-card header { display: flex; gap: 16px; align-items: center; }
+.bsc-stations-card header img { width: 76px; height: 76px; object-fit: contain; background: #17171b; border-radius: 8px; }
+.bsc-stations-card h2 { margin-top: 0; }
+.bsc-stations-stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.bsc-stations-stats li { padding: 6px 10px; border-radius: 4px; background: #f0f0f1; }
+.bsc-stations-card nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.bsc-stations-card details { margin-top: 18px; border-top: 1px solid #eee; padding-top: 12px; }
+.bsc-stations-card summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.bsc-stations-form { max-width: 620px; }
+.bsc-stations-field { display: block; margin: 14px 0; }
+.bsc-stations-field span { display: block; margin-bottom: 5px; font-weight: 600; }
+.bsc-stations-field input:not([type=color]) { width: 100%; }
+.bsc-stations-animation { display: inline-block; margin: 12px 16px 8px 0; }
+.bsc-stations-card code { overflow-wrap: anywhere; white-space: normal; }
+.bsc-stations-card :focus-visible { outline: 2px solid var(--station-color); outline-offset: 3px; }

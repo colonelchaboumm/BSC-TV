@@ -41,7 +41,7 @@ final class BSC_TV_Player_Schedule {
 	}
 
 	public static function configuration_changed( $option ) {
-		if ( in_array( $option, array( BSC_TV_Player::SETTINGS, BSC_TV_Player::SETTINGS . '_station_fr' ), true ) ) { self::schedule(); self::request(); }
+		if ( BSC_TV_Stations::REGISTRY === $option || BSC_TV_Player::SETTINGS === $option || 0 === strpos( $option, BSC_TV_Player::SETTINGS . '_station_' ) ) { self::schedule(); self::request(); }
 	}
 
 	public static function refresh() {

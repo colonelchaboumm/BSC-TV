@@ -56,7 +56,7 @@
 	box-shadow: inset 0 0 var(--bsc-player-crt-glow) var(--bsc-player-crt-color);
 }
 .bsc-player__screen[data-platform="twitch"] { min-block-size: 300px; }
-.bsc-player .bsc-player__poster { position: absolute; inset: 0; z-index: 0; inline-size: 100%; block-size: 100%; max-inline-size: none; object-fit: var(--bsc-player-poster-fit, cover); pointer-events: none; }
+.bsc-player .bsc-player__poster { position: absolute; inset: 0; z-index: 0; inline-size: 100%; block-size: 100%; max-inline-size: none; object-fit: var(--bsc-player-poster-fit, contain); pointer-events: none; }
 .bsc-player__transition { position: absolute; inset: 0; z-index: 1; background: #000; pointer-events: none; }
 .bsc-player__transition > img, .bsc-player__transition video { display: block; position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: var(--bsc-player-transition-fit, contain); }
 .bsc-player__mount { z-index: 0; }

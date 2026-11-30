@@ -128,7 +128,7 @@
 		const logo = form.querySelector('[name="music[logo]"]')?.closest('[data-music-media]');
 		const bundled = form.querySelector('input[type="checkbox"][name="music[bundled_animation]"]')?.checked;
 		const library = form.querySelector('[data-music-animations]');
-		const choices = library ? [...library.querySelectorAll('[data-animation-item]'), ...(bundled ? [...library.querySelectorAll('[data-bundled-animation]')] : [])].filter(node => node.dataset.url && Number(node.dataset.duration) > 0) : [];
+		const choices = library ? [...library.querySelectorAll('[data-animation-item]'), ...(bundled ? [...library.querySelectorAll('[data-bundled-animation]')].filter(node => [...form.querySelectorAll('input[name="music[bundled_ids][]"]:checked')].some(input => input.value === node.dataset.id)) : [])].filter(node => node.dataset.url && Number(node.dataset.duration) > 0) : [];
 		const choice = choices.length ? choices[Math.floor(Math.random() * choices.length)] : null;
 		const animationURL = identity?.dataset.url || choice?.dataset.url || '';
 		const duration = Number(identity?.dataset.url ? identity.dataset.duration : choice?.dataset.duration) || Math.max(1, Math.min(30, Number(value(phase)) || 3));

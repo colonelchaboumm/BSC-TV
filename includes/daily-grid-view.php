@@ -9,12 +9,14 @@
 		<?php foreach ( $rows as $station => $data ) :
 			$brand = BSC_TV_Stations::brand( $station );
 			$prefix = 'fr' === $station ? 'fr' : 'world';
+			$watch_url = in_array( $station, array( 'main', 'fr' ), true ) ? $config[ $prefix . '_watch_url' ] : $brand['url'];
+			$logo = in_array( $station, array( 'main', 'fr' ), true ) ? $config[ $prefix . '_logo' ] : $brand['logo'];
 			$items = empty( $data['enabled'] ) ? array() : array_filter( $data['items'], static function ( $item ) use ( $config ) { return ( 'yes' === $config['show_past'] || 'past' !== $item['phase'] ) && ( 'yes' === $config['show_music'] || empty( $item['music'] ) ); } );
 			$live = false;
 			foreach ( $items as $item ) { if ( ! empty( $item['on_air'] ) && ! empty( $item['live'] ) ) { $live = true; } }
 			?>
 			<div class="bsc-daily-grid__row" data-grid-station="<?php echo esc_attr( $station ); ?>">
-				<a class="bsc-daily-grid__station" href="<?php echo esc_url( $config[ $prefix . '_watch_url' ] ); ?>"><img class="bsc-daily-grid__logo" src="<?php echo esc_url( $config[ $prefix . '_logo' ] ); ?>" alt="" loading="lazy" decoding="async"><span class="bsc-daily-grid__station-name"><?php echo esc_html( $brand['name'] ); ?></span></a>
+				<a class="bsc-daily-grid__station" href="<?php echo esc_url( $watch_url ); ?>"><img class="bsc-daily-grid__logo" src="<?php echo esc_url( $logo ); ?>" alt="" loading="lazy" decoding="async"><span class="bsc-daily-grid__station-name"><?php echo esc_html( $brand['name'] ); ?></span></a>
 				<div class="bsc-daily-grid__track" role="group" aria-label="<?php echo esc_attr( $brand['name'] ); ?>">
 					<?php if ( ! $data['enabled'] || ! $items ) : ?><p class="bsc-daily-grid__empty"><?php echo esc_html( $data['enabled'] ? 'Aucun programme prévu aujourd’hui.' : 'Cette chaîne est désactivée.' ); ?></p><?php endif; ?>
 					<?php foreach ( $items as $item ) :
@@ -25,7 +27,7 @@
 						$is_live = ! empty( $item['live'] ) && ! empty( $item['on_air'] );
 						$music = ! empty( $item['music'] );
 						$label = $is_live ? 'LIVE' : ( $music ? 'Musique' : ( 'current' === $phase ? 'En cours' : ( 'past' === $phase ? 'Diffusé' : 'À venir' ) ) );
-						$href = 'watch' === $config['link_mode'] ? $config[ $prefix . '_watch_url' ] : ( 'source' === $config['link_mode'] ? BSC_TV_Content::url( $item['url'] ?? '' ) : '' );
+						$href = 'watch' === $config['link_mode'] ? $watch_url : ( 'source' === $config['link_mode'] ? BSC_TV_Content::url( $item['url'] ?? '' ) : '' );
 						$tag = $href ? 'a' : 'div';
 						$times = wp_date( 'H:i', $start ) . ' – ' . ( $item['end'] ? wp_date( 'H:i', $end ) : 'En direct' );
 						$creator = $item['creator'] ?: ( $item['channel'] ?? '' );
