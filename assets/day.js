@@ -92,6 +92,15 @@
 	function init(scope = document) {
 		for (const root of scope.querySelectorAll('[data-bsc-day]')) if (!instances.has(root)) instances.set(root, new DayList(root));
 	}
+	window.BSCTVStudioLifecycle = window.BSCTVStudioLifecycle || {};
+	window.BSCTVStudioLifecycle.day = {
+		mount(scope) { if (scope?.matches?.('[data-bsc-studio]')) init(scope); },
+		unmount(scope) {
+			if (!scope?.matches?.('[data-bsc-studio]')) return;
+			for (const root of scope.querySelectorAll('[data-bsc-day]')) { instances.get(root)?.dispose(); instances.delete(root); }
+		},
+	};
+
 	let bound = false;
 	function bindElementor() {
 		if (bound || !window.elementorFrontend?.hooks) return;

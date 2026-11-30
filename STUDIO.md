@@ -1,0 +1,37 @@
+# Télévision et programme multichaîne · 1.33.0
+
+Dans Elementor, ajouter le nouveau widget **BSC TV — Télévision et programme multichaîne**. Aucun remplacement des widgets déjà présents sur les pages n’est nécessaire.
+
+Le widget présente les logos des chaînes au-dessus d’un lecteur vidéo et du programme de la journée. Sur ordinateur, le lecteur est à gauche et le programme à droite ; sur tablette et mobile, le programme passe sous la vidéo par défaut. Les logos World et France sont fournis. Leur remplacement dans ce widget ne modifie pas les logos des autres widgets.
+
+## Choisir les chaînes
+
+Dans **Chaînes et présentation** :
+
+1. Conserver la sélection World/France ou choisir les antennes voulues, dans l’ordre souhaité.
+2. Choisir la chaîne ouverte au chargement. Si elle n’appartient pas à la sélection, la première chaîne sélectionnée est utilisée.
+3. Ajouter, si nécessaire, un remplacement de nom ou de logo pour chaque chaîne dans **Personnaliser les logos et les noms**.
+4. Choisir **Toutes les chaînes actives** pour inclure automatiquement celles ajoutées depuis la gestion des chaînes. Ici « actives » signifie qu’elles ne sont pas dans la corbeille ; un lecteur désactivé affiche son état habituel.
+
+Le clic sur une chaîne actualise ensemble le lecteur et le programme du jour sans navigation vers une autre page. Un seul lecteur est monté dans chaque widget. Le précédent est détruit avant le démarrage du suivant, y compris ses animations et son accompagnement sonore. Le volume et le choix de couper le son sont conservés. Un changement raté garde la chaîne actuelle visible et permet de réessayer ; une réponse en retard ne remplace pas le dernier choix.
+
+Les flèches gauche/droite, Début et Fin déplacent le focus entre les chaînes. Entrée ou Espace active la chaîne choisie. Le sélecteur dispose d’un état actif et d’un repère de focus personnalisables.
+
+## Personnaliser avec Elementor
+
+- **Disposition et conteneur** : une ou deux colonnes, largeur de la vidéo, espacements, inversion de l’ordre, fond, texte, contour, ombre, arrondis, marges et hauteur facultative du programme avec défilement. Chaque appareil peut utiliser ses propres dimensions.
+- **Sélecteur de chaînes** : logos seuls ou avec le nom, taille et arrondis des logos, alignement, typographie, fonds, contours, ombres et couleurs normales, au survol et pour la chaîne sélectionnée.
+- **Vidéo · …** : options du lecteur, démarrage automatique ou après clic, son initial, métadonnées, fiche BSC BDD, images, badges et date de parution, progression, boutons Lecture/Pause/Son/Plein écran, volume, lien et icône de plateforme, animations de chargement, habillage, verre bombé et filtre CRT.
+- **Programme · …** : titre, nombre de programmes par chargement, émissions déjà diffusées ou à venir, musiques, horaires, vignettes, créateurs et fiches BSC BDD, textes des badges, couleurs, bordures, ombres, arrondis, typographies et bouton Afficher plus.
+
+Les styles sont propres à cette instance du nouveau widget. Les réglages des anciens widgets restent inchangés. L’intérieur du lecteur officiel YouTube ou Twitch reste contrôlé par la plateforme.
+
+Par défaut, le programme en cours est accompagné des **cinq prochains programmes de la journée**, avec **Afficher plus**. Changer de chaîne revient à la première page de sa programmation. Les clips et transitions suivent les réglages de l’antenne dans l’administration.
+
+## Même horloge TV
+
+Le widget utilise les horloges existantes. Un changement vers France rejoint son émission à la position où elle est déjà diffusée ; il ne redémarre pas la vidéo. Les priorités des véritables directs, les reprises après un direct, les Shorts et les durées de diffusion restent gérés par le moteur commun.
+
+Le navigateur peut demander un clic avant d’autoriser le son automatique. Aucun changement de chaîne ne lance d’import de vidéos ou d’appel de recherche aux plateformes. Les tâches Infomaniak restent communes et inchangées.
+
+Le shortcode `[bsc_tv_studio]` permet aussi d’utiliser ce nouvel ensemble. Exemple : `[bsc_tv_studio channels="main,fr" initial_station="fr"]`. Les réglages visuels détaillés se font dans Elementor.
