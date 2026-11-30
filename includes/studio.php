@@ -86,13 +86,19 @@ final class BSC_TV_Studio {
 		$config = self::config( $settings ); $data = self::panel( $station, $config );
 		wp_enqueue_style( 'bsc-tv-studio' ); wp_enqueue_script( 'bsc-tv-studio' );
 		$id = wp_unique_id( 'bsc-studio-' );
+		$heading = $settings['channels_heading'] ?? 'Vos chaînes craft beer';
+		$heading = is_scalar( $heading ) ? sanitize_textarea_field( $heading ) : '';
+		$heading_tag = empty( $settings['title'] ) ? 'h2' : 'h3';
 		ob_start(); ?>
 		<section class="bsc-studio" data-bsc-studio="<?php echo esc_url( rest_url( 'bsc-tv/v1/studio' ) ); ?>" data-studio-station="<?php echo esc_attr( $station ); ?>" data-studio-options="<?php echo esc_attr( wp_json_encode( $config ) ); ?>" aria-label="<?php echo esc_attr( sanitize_text_field( $settings['title'] ?? 'Brewers Television' ) ); ?>">
 			<?php if ( ! empty( $settings['title'] ) ) : ?><h2 class="bsc-studio__title"><?php echo esc_html( $settings['title'] ); ?></h2><?php endif; ?>
+			<div class="bsc-studio__chooser">
+				<?php if ( '' !== trim( $heading ) ) : ?><<?php echo $heading_tag; ?> class="bsc-studio__channels-heading"><?php echo esc_html( $heading ); ?></<?php echo $heading_tag; ?>><?php endif; ?>
 			<div class="bsc-studio__channels" role="tablist" aria-label="Choisir une chaîne TV">
 				<?php foreach ( $channels as $key => $brand ) : $selected = $station === $key; ?>
 				<button type="button" role="tab" class="bsc-studio__channel" data-studio-channel="<?php echo esc_attr( $key ); ?>" id="<?php echo esc_attr( $id . '-tab-' . $key ); ?>" aria-controls="<?php echo esc_attr( $id . '-panel' ); ?>" aria-selected="<?php echo $selected ? 'true' : 'false'; ?>" tabindex="<?php echo $selected ? '0' : '-1'; ?>" aria-label="<?php echo esc_attr( $brand['name'] ); ?>" title="<?php echo esc_attr( $brand['name'] ); ?>"><?php if ( $brand['logo'] ) : ?><img src="<?php echo esc_url( $brand['logo'] ); ?>" alt="" decoding="async"><?php endif; ?><span><?php echo esc_html( $brand['name'] ); ?></span></button>
 				<?php endforeach; ?>
+			</div>
 			</div>
 			<p class="bsc-studio__status" data-studio-status role="status" aria-live="polite"></p>
 			<div class="bsc-studio__panel" data-studio-panel id="<?php echo esc_attr( $id . '-panel' ); ?>" role="tabpanel" aria-labelledby="<?php echo esc_attr( $id . '-tab-' . $station ); ?>" aria-busy="false"><?php echo $data['html']; // Escaped by the existing player and day views. ?></div>

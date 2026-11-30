@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.34.2 · Titre du choix des chaînes** : « Vos chaînes craft beer » s’affiche en grand à gauche des logos dans le widget Télévision et programme multichaîne. Texte, police, taille, couleur, largeur, alignement et espacements sont personnalisables dans Elementor. Sur mobile, le texte passe au-dessus des chaînes ; un texte vide masque la zone. [Utilisation](STUDIO.md).
+
 **1.34.1 · Pastille LIVE vers la chaîne choisie** : les logos World et France ouvrent désormais la page **Le live** avec le bon onglet, son lecteur et son programme du jour. Le choix est transmis dans l’URL et rétabli côté navigateur si le cache a servi une autre chaîne. Dans Elementor, l’ancien déroulant reste disponible via **Clic sur un logo** ; la destination commune est personnalisable. Correction également du statut des émissions à cheval sur minuit dans la grille des jours suivants. [Utilisation](STUDIO.md#liens-depuis-la-pastille-live).
 
 **1.34.0 · Grille TV sur quatre journées** : le widget **BSC TV — Grille TV par chaîne** affiche aujourd’hui et les trois journées suivantes, les unes sous les autres. Chaque journée comprend une ligne par antenne active, ses logos et son propre défilement horizontal. Nombre de jours, journées vides, titres, espacements et présentation restent réglables dans Elementor. La préparation atteint la fin du quatrième jour sans avancer l’horloge du lecteur ni augmenter la fréquence des imports. [Utilisation](DAILY_GRID.md).

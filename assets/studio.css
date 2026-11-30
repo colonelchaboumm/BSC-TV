@@ -2,6 +2,9 @@
 .bsc-studio *, .bsc-studio *::before, .bsc-studio *::after { box-sizing: inherit; }
 .bsc-studio [hidden] { display: none !important; }
 .bsc-studio .bsc-studio__title { margin: 0 0 20px; color: inherit; }
+.bsc-studio__chooser { display: flex; align-items: center; gap: 32px; min-inline-size: 0; margin-block-end: 24px; }
+.bsc-studio .bsc-studio__channels-heading { flex: 0 1 var(--studio-heading-width, 340px); inline-size: var(--studio-heading-width, 340px); min-inline-size: 0; max-inline-size: 100%; margin: 0; color: inherit; font-size: clamp(1.75rem, 3vw, 2.75rem); font-weight: 900; line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere; white-space: pre-line; }
+.bsc-studio__chooser > .bsc-studio__channels { flex: 1 1 0; min-inline-size: 0; margin-block-end: 0; }
 .bsc-studio__channels { display: flex; flex-wrap: wrap; gap: var(--studio-channel-gap); align-items: stretch; margin-block-end: 24px; }
 .bsc-studio .bsc-studio__channel { display: inline-flex; gap: 12px; align-items: center; justify-content: center; min-block-size: 48px; min-inline-size: 0; max-inline-size: 100%; padding: 8px 16px; border: 1px solid var(--studio-channel-border, #ffffff30); border-radius: 10px; background: var(--studio-channel-background, #ffffff08); color: var(--studio-channel-color, var(--studio-color)); font: inherit; cursor: pointer; transition: background-color .16s, border-color .16s, color .16s; }
 .bsc-studio .bsc-studio__channel img { display: block; inline-size: var(--studio-logo-size); block-size: var(--studio-logo-size); object-fit: contain; flex-shrink: 0; }
@@ -18,5 +21,6 @@
 .bsc-studio .bsc-studio__status { margin: 0 0 12px; color: var(--studio-status-color, #b6b3c0); font-size: .8125rem; }
 .bsc-studio__status:empty { display: none; }
 @media (max-width: 1024px) { .bsc-studio__panel { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1024px) { .bsc-studio__chooser { flex-direction: column; align-items: stretch; gap: 20px; } .bsc-studio .bsc-studio__channels-heading { flex-basis: auto; inline-size: var(--studio-heading-width, 100%); } .bsc-studio__chooser > .bsc-studio__channels { flex-basis: auto; } }
 @media (max-width: 600px) { .bsc-studio { padding: 14px; --studio-gap: 28px; --studio-logo-size: 48px; } .bsc-studio .bsc-studio__channel { padding: 8px 10px; } .bsc-studio .bsc-day { --bsc-day-image-width: 72px; --bsc-day-time-width: 48px; --bsc-day-row-gap: 8px; } }
 @media (prefers-reduced-motion: reduce) { .bsc-studio .bsc-studio__channel { transition: none; } }
