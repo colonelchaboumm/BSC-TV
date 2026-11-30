@@ -73,7 +73,9 @@ foreach ( $channels as $station => $channel ) {
   $long = BSC_TV_Player::snapshot( $overrun_at );
   live_check( ! empty( $long['current']['live'] ), 'A freshly confirmed twelve-hour overrun continues despite its estimate: ' . $station );
   $kept = get_option( BSC_TV_Stations::key( BSC_TV_Player::STATE ) )['plan'];
-  live_check( $initial['plan'] === array_slice( $kept, 0, count( $initial['plan'] ) ), 'An actual overrun keeps every original programme timestamp: ' . $station );
+  $remaining = array_values( array_filter( $initial['plan'], static function ( $row ) use ( $overrun_at ) { return $row['end'] > $overrun_at; } ) );
+  $kept_future = array_values( array_filter( $kept, static function ( $row ) use ( $overrun_at ) { return $row['end'] > $overrun_at; } ) );
+  live_check( $remaining === array_slice( $kept_future, 0, count( $remaining ) ), 'An actual overrun keeps every surviving original programme timestamp across a calendar refresh: ' . $station );
   $source['live'] = array(); $source['live_at'] = $end_at; update_post_meta( $channel, BSC_TV_Content::STATE, $source );
   $ended = BSC_TV_Player::snapshot( $end_at );
   live_check( $ended['current']['key'] === $beer['key'] && $ended['current']['start'] === $beer['start'] && 900 === $ended['current']['offset'], 'The real end rejoins the initial programme fifteen minutes in: ' . $station );

@@ -1,6 +1,6 @@
 <?php defined( 'ABSPATH' ) || exit; ?>
-<?php if ( 'yes' === $config['show_date'] ) : ?><p class="bsc-daily-grid__date"><time datetime="<?php echo esc_attr( wp_date( 'Y-m-d', $now ) ); ?>"><?php echo esc_html( wp_date( 'l j F Y', $now ) ); ?></time><span><?php echo esc_html( wp_timezone_string() ); ?></span></p><?php endif; ?>
-<div class="bsc-daily-grid__scroll" role="region" tabindex="0" aria-label="Grille horaire du jour, défilement horizontal">
+<?php if ( 'yes' === $config['show_date'] ) : ?><p class="bsc-daily-grid__date"><time datetime="<?php echo esc_attr( wp_date( 'Y-m-d', $bounds[0] ) ); ?>"><?php echo esc_html( wp_date( 'l j F Y', $bounds[0] ) ); ?></time><span><?php echo esc_html( wp_timezone_string() ); ?></span></p><?php endif; ?>
+<div class="bsc-daily-grid__scroll" role="region" tabindex="0" aria-label="<?php echo esc_attr( 'Grille du ' . wp_date( 'd/m/Y', $bounds[0] ) . ', défilement horizontal' ); ?>">
 	<div class="bsc-daily-grid__canvas" style="--grid-hours:<?php echo esc_attr( $span / HOUR_IN_SECONDS ); ?>;">
 		<div class="bsc-daily-grid__axis"><div class="bsc-daily-grid__corner">Chaînes</div><div class="bsc-daily-grid__hours">
 			<?php for ( $hour = $bounds[0]; $hour < $bounds[1]; $hour += HOUR_IN_SECONDS ) : ?><time class="bsc-daily-grid__hour" style="--grid-left:<?php echo esc_attr( self::percent( 100 * ( $hour - $bounds[0] ) / $span ) ); ?>;" datetime="<?php echo esc_attr( gmdate( DATE_ATOM, $hour ) ); ?>" title="<?php echo esc_attr( wp_date( 'd/m/Y H:i T', $hour ) ); ?>"><?php echo esc_html( wp_date( 'H:i', $hour ) ); ?></time><?php endfor; ?>
@@ -18,7 +18,7 @@
 			<div class="bsc-daily-grid__row" data-grid-station="<?php echo esc_attr( $station ); ?>">
 				<a class="bsc-daily-grid__station" href="<?php echo esc_url( $watch_url ); ?>"><img class="bsc-daily-grid__logo" src="<?php echo esc_url( $logo ); ?>" alt="" loading="lazy" decoding="async"><span class="bsc-daily-grid__station-name"><?php echo esc_html( $brand['name'] ); ?></span></a>
 				<div class="bsc-daily-grid__track" role="group" aria-label="<?php echo esc_attr( $brand['name'] ); ?>">
-					<?php if ( ! $data['enabled'] || ! $items ) : ?><p class="bsc-daily-grid__empty"><?php echo esc_html( $data['enabled'] ? 'Aucun programme prévu aujourd’hui.' : 'Cette chaîne est désactivée.' ); ?></p><?php endif; ?>
+					<?php if ( ! $data['enabled'] || ! $items ) : ?><p class="bsc-daily-grid__empty"><?php echo esc_html( $data['enabled'] ? 'Programmation non encore disponible pour cette journée.' : 'Cette chaîne est désactivée.' ); ?></p><?php endif; ?>
 					<?php foreach ( $items as $item ) :
 						$start = max( $bounds[0], $item['display_start'] );
 						$end = min( $bounds[1], $item['display_end'] );
@@ -46,6 +46,7 @@
 					<?php if ( 'yes' === $config['show_now'] ) : ?><span class="bsc-daily-grid__now" aria-hidden="true"></span><?php endif; ?>
 				</div>
 			</div>
+			<?php if ( ! empty( $data['partial'] ) ) : ?><p class="bsc-daily-grid__notice"><?php echo esc_html( $brand['name'] . ' : la grille préparée est encore partielle pour cette journée. Les prochains passages de préparation compléteront la suite.' ); ?></p><?php endif; ?>
 			<?php if ( $live ) : ?><p class="bsc-daily-grid__notice"><?php echo esc_html( $brand['name'] . ' : direct en cours, les programmes suivants reprendront selon la grille à sa fin.' ); ?></p><?php endif; ?>
 		<?php endforeach; ?>
 	</div>

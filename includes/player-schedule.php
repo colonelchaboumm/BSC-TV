@@ -4,7 +4,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** A bounded, editable future queue inside the existing shared player clock. */
 final class BSC_TV_Player_Schedule {
-	const MAX_SLOTS = 500;
+	const MAX_SLOTS = 2000;
 	const HOURS = 72;
 	const HOURLY = 'bsc_tv_player_schedule_hourly';
 	const NOW = 'bsc_tv_player_schedule_now';
@@ -71,13 +71,18 @@ final class BSC_TV_Player_Schedule {
 		return hash( 'sha256', json_encode( $signature ) );
 	}
 
+	/** Cover four complete local dates, including daylight-saving changes. */
+	public static function horizon( $now, $timezone ) { return BSC_TV_Player::day_bounds( $now, $timezone, 4 )[1]; }
+
 	public static function needs_refresh( $state, $pool, $settings, $now ) {
 		if ( empty( $settings['enabled'] ) || ! $pool ) { return false; }
 		if ( ( $state['plan_source'] ?? '' ) !== self::signature( $pool, $settings ) ) { return true; }
-		if ( $now - ( $state['plan_checked_at'] ?? 0 ) < 5 * MINUTE_IN_SECONDS || count( $state['plan'] ?? array() ) >= self::MAX_SLOTS ) { return false; }
+		if ( count( $state['plan'] ?? array() ) >= self::MAX_SLOTS ) { return false; }
+		if ( ( $state['plan_until'] ?? 0 ) < self::horizon( $now, $settings['timezone'] ?? 'UTC' ) ) { return true; }
+		if ( $now - ( $state['plan_checked_at'] ?? 0 ) < 5 * MINUTE_IN_SECONDS ) { return false; }
 		$rows = $state['plan'] ?? array();
 		$last = $rows ? end( $rows ) : array();
-		return ( $last['end'] ?? 0 ) < $now + 48 * HOUR_IN_SECONDS;
+		return ( $last['end'] ?? 0 ) < self::horizon( $now, $settings['timezone'] ?? 'UTC' );
 	}
 
 	/** Refresh new catalogue choices before a transition, never after a saved slot has already begun. */
@@ -112,6 +117,7 @@ final class BSC_TV_Player_Schedule {
 		$state['plan'] = self::build( $state, $pool, $settings, $now );
 		$state['plan_source'] = $source;
 		$state['plan_checked_at'] = $now;
+		$state['plan_until'] = self::horizon( $now, $settings['timezone'] ?? 'UTC' );
 		return $state;
 	}
 
@@ -123,9 +129,10 @@ final class BSC_TV_Player_Schedule {
 		return ! empty( $settings['live_clock'] ) && ( ! empty( $state['live'] ) || ! empty( $state['standby'] ) || ( $state['live_grid_until'] ?? 0 ) > $now );
 	}
 
-	/** Three calendar days, including actual earlier broadcasts and programmes spanning midnight. */
-	public static function days( $state, $now, $timezone ) {
-		$bounds = BSC_TV_Player::day_bounds( $now, $timezone, 3 );
+	/** Local calendar dates, including actual earlier broadcasts and programmes spanning midnight. */
+	public static function days( $state, $now, $timezone, $count = 3 ) {
+		$count = max( 1, min( 4, (int) $count ) );
+		$bounds = BSC_TV_Player::day_bounds( $now, $timezone, $count );
 		$date = ( new DateTimeImmutable( '@' . $bounds[0] ) )->setTimezone( new DateTimeZone( $timezone ?: 'UTC' ) );
 		$groups = array();
 		$rows = $state['aired'] ?? array();
@@ -149,7 +156,7 @@ final class BSC_TV_Player_Schedule {
 			if ( ( ! empty( $state['live'] ) || ! empty( $state['standby'] ) ) && empty( $state['paused_at'] ) && $row['start'] <= $now ) { continue; }
 			$rows[] = $row + array( 'scheduled' => true );
 		}
-		for ( $day = 0; $day < 3; ++$day ) {
+		for ( $day = 0; $day < $count; ++$day ) {
 			$start = $date->getTimestamp();
 			$date = $date->modify( '+1 day' );
 			$end = $date->getTimestamp();
@@ -175,7 +182,8 @@ final class BSC_TV_Player_Schedule {
 	}
 
 	/** Pure projection: use the same selection and transition rules as the real player. */
-	public static function build( $state, $pool, $settings, $now ) {
+	public static function build( $state, $pool, $settings, $now, $until = null ) {
+		$until = $until ?? self::horizon( $now, $settings['timezone'] ?? 'UTC' );
 		if ( self::protected_clock( $state, $settings, $now ) ) {
 			$rows = array_values( array_filter( $state['plan'] ?? array(), static function ( $row ) use ( $pool, $now ) { return ! empty( $row['id'] ) && isset( $pool[ $row['key'] ] ) && $row['end'] > $now; } ) );
 			$forecast = $state;
@@ -188,9 +196,9 @@ final class BSC_TV_Player_Schedule {
 				if ( ! empty( $row['music'] ) ) { BSC_TV_Music::begun( $forecast, $row ); }
 			}
 			$cursor = max( $now, $forecast['vod']['end'] ?? $now );
-			if ( count( $rows ) < self::MAX_SLOTS && $cursor < $now + self::HOURS * HOUR_IN_SECONDS ) {
-				$extra = self::build( $forecast, $pool, $settings, $cursor );
-				foreach ( $extra as $row ) { if ( count( $rows ) >= self::MAX_SLOTS || $row['start'] >= $now + self::HOURS * HOUR_IN_SECONDS ) { break; } $rows[] = $row; }
+			if ( count( $rows ) < self::MAX_SLOTS && $cursor < $until ) {
+				$extra = self::build( $forecast, $pool, $settings, $cursor, $until );
+				foreach ( $extra as $row ) { if ( count( $rows ) >= self::MAX_SLOTS || $row['start'] >= $until ) { break; } $rows[] = $row; }
 			}
 			return BSC_TV_Player_Recovery::fill_gaps( $rows, $state, $pool, $settings, $now );
 		}
@@ -199,7 +207,6 @@ final class BSC_TV_Player_Schedule {
 		$forecast['plan'] = array_values( array_filter( $forecast['plan'] ?? array(), static function ( $row ) use ( $pool ) { return ! empty( $row['id'] ) && isset( $pool[ $row['key'] ] ); } ) );
 		// A live freezes the replay clock. Merely viewing the admin must not add its pause twice.
 		$cursor = ! empty( $state['live'] ) ? ( $state['vod']['end'] ?? $state['plan'][0]['start'] ?? $state['paused_at'] ?? $now ) : max( $now, $state['vod']['end'] ?? $now );
-		$until = $now + self::HOURS * HOUR_IN_SECONDS;
 		$rows = array();
 		while ( count( $rows ) < self::MAX_SLOTS && ( $cursor < $until || $forecast['plan'] ) ) {
 			$media = BSC_TV_Player::select_next( $pool, $forecast, $settings, $cursor );

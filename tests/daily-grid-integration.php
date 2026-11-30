@@ -31,7 +31,7 @@ function grid_dom( $html ) {
 function grid_class( $name ) { return 'contains(concat(" ", normalize-space(@class), " "), " ' . $name . ' ")'; }
 function grid_response( $parameters = array() ) {
 	$request = new WP_REST_Request( 'GET', '/bsc-tv/v1/daily-grid' );
-	$request->set_query_params( $parameters );
+	$request->set_query_params( $parameters + array( 'days' => 1 ) );
 	return rest_do_request( $request );
 }
 
@@ -83,12 +83,12 @@ foreach ( array( 'main', 'fr' ) as $station ) {
 	} );
 }
 
-$default = BSC_TV_Daily_Grid::config( array() );
-grid_check( 'both' === $default['station'] && 'watch' === $default['link_mode'], 'The default grid displays both stations and links to their watch pages' );
+$default = BSC_TV_Daily_Grid::config( array( 'days' => 1 ) );
+grid_check( 'all' === $default['station'] && 'watch' === $default['link_mode'], 'The default grid displays every active station and links to their watch pages' );
 foreach ( array( 'show_past', 'show_music', 'show_images', 'show_creators', 'show_date', 'show_now' ) as $key ) { grid_check( 'yes' === $default[ $key ], 'Default visibility: ' . $key ); }
-grid_check( 'no' === BSC_TV_Daily_Grid::config( array( 'show_images' => '' ) )['show_images'] && 'no' === BSC_TV_Daily_Grid::config( array( 'show_creators' => array( 'yes' ) ) )['show_creators'], 'Empty Elementor switches and malformed visibility values cannot become enabled accidentally' );
-$main = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'station' => 'main' ) ), $at );
-$france = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'station' => 'fr' ) ), $at );
+grid_check( 'no' === BSC_TV_Daily_Grid::config( array( 'days' => 1, 'show_images' => '' ) )['show_images'] && 'no' === BSC_TV_Daily_Grid::config( array( 'days' => 1, 'show_creators' => array( 'yes' ) ) )['show_creators'], 'Empty Elementor switches and malformed visibility values cannot become enabled accidentally' );
+$main = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'days' => 1, 'station' => 'main' ) ), $at );
+$france = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'days' => 1, 'station' => 'fr' ) ), $at );
 $both = BSC_TV_Daily_Grid::programme( $default, $at );
 grid_check( substr_count( $main['html'], 'data-grid-key=' ) > 5 && substr_count( $france['html'], 'data-grid-key=' ) > 5, 'Each row exposes the full day, beyond a five-programme forecast' );
 grid_check( false !== strpos( $main['html'], 'English beer episode' ) && false !== strpos( $main['html'], 'Émission française' ), 'World retains the international catalogue' );
@@ -104,11 +104,11 @@ preg_match_all( '/data-grid-key="([^"]+)"/', $both['html'], $keys );
 grid_check( count( $keys[1] ) === count( array_unique( $keys[1] ) ), 'Programme keys remain unique across both antennas' );
 grid_check( false === strpos( $both['html'], 'PRIVATE GRID DRAFT' ), 'Draft programmes never appear publicly' );
 grid_check( false !== strpos( $main['html'], BSC_TV_Stations::brand( 'main' )['url'] ) && false !== strpos( $france['html'], BSC_TV_Stations::brand( 'fr' )['url'] ), 'Default programme links target the matching World or France page' );
-$compact = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'station' => 'fr', 'show_past' => 'no', 'show_images' => 'no', 'show_creators' => 'no', 'show_date' => 'no', 'show_now' => 'no', 'link_mode' => 'none', 'fr_logo' => array( 'url' => '' ) ) ), $at );
+$compact = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'days' => 1, 'station' => 'fr', 'show_past' => 'no', 'show_images' => 'no', 'show_creators' => 'no', 'show_date' => 'no', 'show_now' => 'no', 'link_mode' => 'none', 'fr_logo' => array( 'url' => '' ) ) ), $at );
 $compact_dom = grid_dom( $compact['html'] );
 grid_check( false === strpos( $compact['html'], 'bsc-daily-grid__item--past' ) && substr_count( $compact['html'], 'data-grid-key=' ) < substr_count( $france['html'], 'data-grid-key=' ), 'Hiding past programmes leaves the current and upcoming day entries' );
 grid_check( 0 === $compact_dom->query( '//*[' . grid_class( 'bsc-daily-grid__image' ) . ' or ' . grid_class( 'bsc-daily-grid__creator' ) . ' or ' . grid_class( 'bsc-daily-grid__date' ) . ' or ' . grid_class( 'bsc-daily-grid__now' ) . ']' )->length && 0 === $compact_dom->query( '//*[' . grid_class( 'bsc-daily-grid__item' ) . ']//a' )->length, 'Image, creator, date, now-marker and programme-link controls affect actual markup' );
-$custom = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'world_watch_url' => array( 'url' => 'https://example.com/world-live/' ), 'fr_watch_url' => array( 'url' => 'https://example.com/fr-live/' ), 'world_logo' => array( 'url' => 'https://example.com/world-logo.png' ), 'fr_logo' => array( 'url' => 'https://example.com/fr-logo.png' ) ) ), $at );
+$custom = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'days' => 1, 'world_watch_url' => array( 'url' => 'https://example.com/world-live/' ), 'fr_watch_url' => array( 'url' => 'https://example.com/fr-live/' ), 'world_logo' => array( 'url' => 'https://example.com/world-logo.png' ), 'fr_logo' => array( 'url' => 'https://example.com/fr-logo.png' ) ) ), $at );
 grid_check( false !== strpos( $custom['html'], 'https://example.com/world-live/' ) && false !== strpos( $custom['html'], 'https://example.com/fr-live/' ) && false !== strpos( $custom['html'], 'https://example.com/world-logo.png' ) && false !== strpos( $custom['html'], 'https://example.com/fr-logo.png' ), 'Elementor media and URL arrays customize both antenna logos and destinations' );
 
 // DST and hostile content use pure markup to avoid rewriting either real clock.
@@ -135,10 +135,10 @@ foreach ( array( '2026-03-29 12:00:00' => 23, '2026-10-25 12:00:00' => 25 ) as $
 	}
 	$hostile_item = array_replace( $item, array( 'title' => '<script>alert(1)</script>Beer <b>title</b>', 'creator' => '<img src=x onerror=alert(1)>Creator', 'url' => 'javascript:alert(1)', 'profile_url' => 'javascript:alert(1)', 'image' => 'javascript:alert(1)', 'music' => array( 'artist' => 'Music artist', 'title' => 'Music title' ), 'on_air' => false, 'phase' => 'future' ) );
 	$snapshot['items'] = array( $item, array_replace( $hostile_item, array( 'key' => 'synthetic-music', 'start' => $dst_bounds[0] + 1800, 'end' => $dst_bounds[0] + 2100, 'display_start' => $dst_bounds[0] + 1800, 'display_end' => $dst_bounds[0] + 2100 ) ) );
-	$hostile = BSC_TV_Daily_Grid::markup( BSC_TV_Daily_Grid::config( array( 'station' => 'main', 'link_mode' => 'source' ) ), array( 'main' => $snapshot ), $timestamp, $dst_bounds );
+	$hostile = BSC_TV_Daily_Grid::markup( BSC_TV_Daily_Grid::config( array( 'days' => 1, 'station' => 'main', 'link_mode' => 'source' ) ), array( 'main' => $snapshot ), $timestamp, $dst_bounds );
 	$hostile_dom = grid_dom( $hostile );
 	grid_check( 0 === $hostile_dom->query( '//script | //*[@onerror or @onclick or @onload]' )->length && false === strpos( $hostile, 'javascript:' ), 'Source metadata cannot inject executable title, creator, image or link markup' );
-	$without_music = BSC_TV_Daily_Grid::markup( BSC_TV_Daily_Grid::config( array( 'station' => 'main', 'show_music' => 'no' ) ), array( 'main' => $snapshot ), $timestamp, $dst_bounds );
+	$without_music = BSC_TV_Daily_Grid::markup( BSC_TV_Daily_Grid::config( array( 'days' => 1, 'station' => 'main', 'show_music' => 'no' ) ), array( 'main' => $snapshot ), $timestamp, $dst_bounds );
 	grid_check( 1 === substr_count( $without_music, 'data-grid-key=' ) && false === strpos( $without_music, 'synthetic-music' ), 'The music visibility control filters scheduled clips without hiding programmes' );
 	$snapshot['items'] = array( array_replace( $item, array( 'live' => true, 'end' => 0, 'display_end' => $timestamp + 1 ) ) );
 	$live = BSC_TV_Daily_Grid::markup( $default, array( 'main' => $snapshot ), $timestamp, $dst_bounds );
@@ -159,10 +159,10 @@ BSC_TV_Daily_Grid::programme( $default, $now );
 $after = array( BSC_TV_Player::snapshot( $now, 'main' ), BSC_TV_Player::snapshot( $now, 'fr' ) );
 grid_check( $before[0]['current'] === $after[0]['current'] && $before[0]['next'] === $after[0]['next'] && $before[1]['current'] === $after[1]['current'] && $before[1]['next'] === $after[1]['next'], 'Reading the combined timetable never reshuffles either on-air clock' );
 grid_check( 'main' === BSC_TV_Stations::current(), 'Combined rendering restores the enclosing antenna context' );
-$html = BSC_TV_Daily_Grid::render();
+$html = BSC_TV_Daily_Grid::render( array( 'days' => 1 ) );
 $html_dom = grid_dom( $html );
 grid_check( 'yes' === $default['show_navigation'] && 2 === $html_dom->query( '//button[@data-grid-direction and @aria-label and @aria-controls]' )->length && 2 === $html_dom->query( '//button[@data-grid-direction]/svg[@aria-hidden="true"]' )->length, 'Horizontal navigation has two labelled buttons with inline SVG icons, enabled by default' );
-$without_navigation = BSC_TV_Daily_Grid::render( array( 'show_navigation' => '' ) );
+$without_navigation = BSC_TV_Daily_Grid::render( array( 'days' => 1, 'show_navigation' => '' ) );
 grid_check( false === strpos( $without_navigation, 'data-grid-direction=' ) && false !== strpos( $without_navigation, 'bsc-daily-grid__scroll' ), 'Hiding arrow controls preserves the native horizontal scroll area' );
 grid_check( false !== strpos( $html, 'data-bsc-daily-grid=' ) && wp_script_is( 'bsc-tv-daily-grid', 'enqueued' ) && wp_style_is( 'bsc-tv-daily-grid', 'enqueued' ) && ! wp_script_is( 'bsc-tv-player', 'enqueued' ) && false === strpos( $html, '<iframe' ), 'The grid loads independent lightweight assets without a video player or SDK' );
 grid_check( 1 === $html_dom->query( '//button[@data-grid-jump and @type="button"]' )->length && 1 === $html_dom->query( '//*[@data-grid-status and @role="status"]' )->length && 1 === $html_dom->query( '//*[@tabindex="0" and ' . grid_class( 'bsc-daily-grid__scroll' ) . ']' )->length, 'The timetable exposes a keyboard scroll region, real jump button and polite status output' );
@@ -185,7 +185,7 @@ grid_check( $widget && array( 'bsc-tv-daily-grid' ) === $widget->get_script_depe
 $controls = $widget->get_stack( false );
 $controls = $controls['controls'] + ( $controls['style_controls'] ?? array() );
 grid_check( isset( $controls['show_navigation'], $controls['grid_nav_normal_color'], $controls['grid_nav_hover_background'], $controls['grid_nav_size'] ) && ( ! empty( $controls['grid_hour_width']['is_responsive'] ) || isset( $controls['grid_hour_width_mobile'] ) ), 'Elementor offers navigation visibility, icon styles and responsive hourly width controls' );
-grid_check( isset( $controls['station'], $controls['world_logo'], $controls['fr_logo'], $controls['world_watch_url'], $controls['fr_watch_url'], $controls['show_creators'], $controls['grid_color_current'], $controls['grid_title_typography_font_size'], $controls['grid_jump_hover_background'] ) && 'both' === $controls['station']['default'], 'Content, antenna branding, typography and button-state controls are available in the real Elementor stack' );
+grid_check( isset( $controls['station'], $controls['world_logo'], $controls['fr_logo'], $controls['world_watch_url'], $controls['fr_watch_url'], $controls['show_creators'], $controls['grid_color_current'], $controls['grid_title_typography_font_size'], $controls['grid_jump_hover_background'] ) && 'all' === $controls['station']['default'], 'Content, antenna branding, typography and button-state controls are available in the real Elementor stack' );
 $settings = array( 'station' => 'fr', 'title' => 'Grille Elementor de France', 'grid_color_current' => '#345678', 'grid_hour_width' => array( 'size' => 175, 'unit' => 'px' ), 'grid_hour_width_mobile' => array( 'size' => 95, 'unit' => 'px' ), 'grid_logo_size' => array( 'size' => 72, 'unit' => 'px' ), 'grid_jump_normal_background' => '#123456', 'grid_jump_hover_background' => '#abcdef', 'grid_border_border' => 'solid', 'grid_border_color' => '#234567', 'grid_times_typography_typography' => 'custom', 'grid_times_typography_font_weight' => '600' );
 $settings['grid_nav_normal_color'] = '#12abcd';
 $settings['grid_nav_hover_background'] = '#ab12cd';
@@ -223,7 +223,7 @@ if ( is_string( $preview_dir ) && '' !== $preview_dir ) {
 }
 
 BSC_TV_Stations::run( 'fr', static function () { update_option( BSC_TV_Stations::key( BSC_TV_Player::SETTINGS ), array( 'enabled' => false ), false ); } );
-$disabled = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'station' => 'fr' ) ) );
+$disabled = BSC_TV_Daily_Grid::programme( BSC_TV_Daily_Grid::config( array( 'days' => 1, 'station' => 'fr' ) ) );
 grid_check( false === strpos( $disabled['html'], 'data-grid-key=' ), 'A disabled antenna never exposes an administrative prepared programme' );
 grid_check( 0 === count( $requests ) && ! wp_next_scheduled( BSC_TV_Player_Import::JOB ), 'Rendering, public refresh and Elementor use no external API calls or import cron: ' . implode( ', ', $requests ) );
 echo "OK {$checks} daily-grid WordPress/Elementor checks.\n";

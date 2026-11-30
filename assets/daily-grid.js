@@ -43,11 +43,13 @@
 		if (jump) jump.disabled = !inside;
 		return inside ? ratio : null;
 	}
+	function contexts(state) {
+		const days = [...state.content.querySelectorAll('[data-grid-day]')];
+		return days.length ? days.map(day => ({ key: day.dataset.gridDay, body: day, controls: day, scroll: day.querySelector('.bsc-daily-grid__scroll') })) : [{ key: '', body: state.content, controls: state.root, scroll: state.content.querySelector('.bsc-daily-grid__scroll') }];
+	}
 	function jumpToNow(state) {
-		const ratio = updateNow(state);
-		const scroll = state.content.querySelector('.bsc-daily-grid__scroll');
-		const track = state.content.querySelector('.bsc-daily-grid__track');
-		const station = state.content.querySelector('.bsc-daily-grid__station');
+		const ratio = updateNow(state), context = contexts(state)[0];
+		const scroll = context?.scroll, track = context?.body.querySelector('.bsc-daily-grid__track'), station = context?.body.querySelector('.bsc-daily-grid__station');
 		if (ratio === null || !scroll || !track) return;
 		const labelWidth = station?.getBoundingClientRect().width || 0;
 		const viewportWidth = Math.max(0, scroll.clientWidth - labelWidth);
@@ -57,17 +59,18 @@
 		updateNavigation(state);
 	}
 	function updateNavigation(state) {
-		const scroll = state.content.querySelector('.bsc-daily-grid__scroll');
-		const maximum = scroll ? Math.max(0, scroll.scrollWidth - scroll.clientWidth) : 0;
-		const previous = state.root.querySelector('[data-grid-prev]');
-		const next = state.root.querySelector('[data-grid-next]');
-		if (previous) previous.disabled = !scroll || scroll.scrollLeft <= 1;
-		if (next) next.disabled = !scroll || scroll.scrollLeft >= maximum - 1;
+		for (const context of contexts(state)) {
+			const scroll = context.scroll, maximum = scroll ? Math.max(0, scroll.scrollWidth - scroll.clientWidth) : 0;
+			const previous = context.controls.querySelector('[data-grid-prev]'), next = context.controls.querySelector('[data-grid-next]');
+			if (previous) previous.disabled = !scroll || scroll.scrollLeft <= 1;
+			if (next) next.disabled = !scroll || scroll.scrollLeft >= maximum - 1;
+		}
 	}
-	function scrollPage(state, direction) {
-		const scroll = state.content.querySelector('.bsc-daily-grid__scroll');
+	function scrollPage(state, direction, key) {
+		const list = contexts(state), context = key ? list.find(day => day.key === key) : list[0];
+		const scroll = context?.scroll;
 		if (!scroll) return;
-		const station = state.content.querySelector('.bsc-daily-grid__station');
+		const station = context.body.querySelector('.bsc-daily-grid__station');
 		const width = Math.max(120, (scroll.clientWidth - (station?.getBoundingClientRect().width || 0)) * .85);
 		const left = Math.max(0, Math.min(scroll.scrollWidth - scroll.clientWidth, scroll.scrollLeft + direction * width));
 		const behavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -106,11 +109,9 @@
 		if (data.html !== state.lastHtml && hasFocus(state)) { state.pending = data; return; }
 		state.pending = null;
 		if (data.html !== state.lastHtml) {
-			const previous = state.content.querySelector('.bsc-daily-grid__scroll');
-			const scrollLeft = previous?.scrollLeft || 0;
+			const positions = new Map(contexts(state).map(day => [day.key, day.scroll?.scrollLeft || 0]));
 			state.content.innerHTML = data.html;
-			const scroll = state.content.querySelector('.bsc-daily-grid__scroll');
-			if (scroll) scroll.scrollLeft = Math.max(0, Math.min(scrollLeft, scroll.scrollWidth - scroll.clientWidth));
+			for (const day of contexts(state)) if (day.scroll) day.scroll.scrollLeft = Math.max(0, Math.min(positions.get(day.key) || 0, day.scroll.scrollWidth - day.scroll.clientWidth));
 			state.lastHtml = data.html;
 			hideBrokenImages(state);
 		}
@@ -167,9 +168,10 @@
 		state.click = event => {
 			const jump = event.target.closest?.('[data-grid-jump]');
 			const button = event.target.closest?.('[data-grid-direction]');
+			const date = button?.closest?.('[data-grid-day]')?.dataset.gridDay;
 			if ((jump || button) && state.pending && !hasFocus(state)) applyData(state, state.pending);
 			if (jump) jumpToNow(state);
-			if (button && !button.disabled) scrollPage(state, button.dataset.gridDirection === 'next' ? 1 : -1);
+			if (button && !button.disabled) scrollPage(state, button.dataset.gridDirection === 'next' ? 1 : -1, date);
 		};
 		state.scroll = event => { if (event.target.matches?.('.bsc-daily-grid__scroll')) updateNavigation(state); };
 		state.focusout = () => {
