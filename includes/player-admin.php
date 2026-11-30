@@ -357,7 +357,7 @@ final class BSC_TV_Player_Admin {
 					<?php $previous_end = max( $previous_end ?? 0, $row['display_end'] ); endforeach; ?>
 					</tbody></table></div><?php endif; ?></details>
 				<?php endforeach; ?>
-				<?php if ( count( $prepared['plan'] ?? array() ) >= BSC_TV_Player_Schedule::MAX_SLOTS ) : ?><p class="description">Grille limitée à 500 programmes. Des vidéos très courtes peuvent réduire la période couverte.</p><?php endif; ?>
+				<?php if ( count( $prepared['plan'] ?? array() ) >= BSC_TV_Player_Schedule::MAX_SLOTS ) : ?><p class="description">Grille limitée à 2 000 programmes. Des vidéos très courtes peuvent réduire la période couverte.</p><?php endif; ?>
 				<p class="description">Les programmes déjà diffusés sont conservés à partir de cette version. Les émissions antérieures à l’installation ne sont pas reconstituées.</p>
 			<?php endif; ?>
 		</div>

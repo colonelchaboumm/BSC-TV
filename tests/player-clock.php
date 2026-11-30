@@ -167,7 +167,7 @@ $late_discovery = BSC_TV_Player::advance( $late_discovery, $discovered_pool, arr
 tv_check( $late_discovery['vod']['start'] === $automatic['plan'][0]['start'], 'Late catalogue refresh does not restart an already-started saved programme' );
 $short_pool = array( $a['key'] => array_replace( $a, array( 'duration' => 1 ) ) );
 $short_filled = BSC_TV_Player_Schedule::replenish( array(), $short_pool, $automatic_settings, $now );
-tv_check( 500 === count( $short_filled['plan'] ) && ! BSC_TV_Player_Schedule::needs_refresh( $short_filled, $short_pool, $automatic_settings, $now + 60 ), 'The short-video cap prevents repeated full queue builds' );
+tv_check( BSC_TV_Player_Schedule::MAX_SLOTS === count( $short_filled['plan'] ) && ! BSC_TV_Player_Schedule::needs_refresh( $short_filled, $short_pool, $automatic_settings, $now + 60 ), 'The short-video cap prevents repeated full queue builds' );
 $short_consumed = BSC_TV_Player::advance( $short_filled, $short_pool, array(), $automatic_settings, $now + 60 );
 tv_check( ! BSC_TV_Player_Schedule::needs_refresh( $short_consumed, $short_pool, $automatic_settings, $now + 60 ), 'Fallback refilling is throttled after consuming very short programmes' );
 tv_check( $state === BSC_TV_Player_Schedule::replenish( $state, $pool, array_replace( $automatic_settings, array( 'enabled' => false ) ), $now ), 'Automatic filling does nothing when the player is disabled' );

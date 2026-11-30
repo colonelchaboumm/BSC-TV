@@ -754,15 +754,29 @@ final class BSC_TV_Player {
 
 	/** Public, approved programmes for today, using the shared clock without collection. */
 	public static function day_snapshot( $now = null ) {
-		$now = $now ?? time();
+		$days = self::calendar_snapshots( $now, 1 );
+		return reset( $days );
+	}
+
+	/** Read all dates from one real clock update. Future dates never advance that clock. */
+	public static function calendar_snapshots( $now = null, $count = 4 ) {
+		$now = $now ?? time(); $count = max( 1, min( 4, (int) $count ) );
 		$snapshot = self::snapshot( $now );
-		$bounds = self::day_bounds( $now, $snapshot['timezone'] );
-		$result = array( 'enabled' => $snapshot['enabled'], 'server_time' => $now, 'timezone' => $snapshot['timezone'], 'date' => wp_date( 'Y-m-d', $now ), 'date_label' => wp_date( 'l j F Y', $now ), 'day_start' => $bounds[0], 'day_end' => $bounds[1], 'poll_after' => 60, 'items' => array() );
-		if ( ! $snapshot['enabled'] ) { return $result; }
-		$catalogue = self::catalogue();
 		$state = (array) get_option( BSC_TV_Stations::key( self::STATE ), array() );
-		$days = BSC_TV_Player_Schedule::days( $state, $now, $snapshot['timezone'] );
-		$today = reset( $days );
+		$catalogue = $snapshot['enabled'] ? self::catalogue() : array();
+		if ( ! $snapshot['enabled'] ) { $state = array(); }
+		$groups = BSC_TV_Player_Schedule::days( $state, $now, $snapshot['timezone'], $count );
+		$result = array();
+		$last = empty( $state['plan'] ) ? array() : end( $state['plan'] );
+		foreach ( $groups as $date => $group ) {
+			$bounds = array( $group['start'], $group['end'] );
+			$day = array( 'enabled' => $snapshot['enabled'], 'server_time' => $now, 'timezone' => $snapshot['timezone'], 'date' => $date, 'date_label' => wp_date( 'l j F Y', $bounds[0] ), 'day_start' => $bounds[0], 'day_end' => $bounds[1], 'poll_after' => 60, 'items' => array(), 'prepared_until' => max( $last['end'] ?? 0, $state['vod']['end'] ?? 0 ), 'partial' => count( $state['plan'] ?? array() ) >= BSC_TV_Player_Schedule::MAX_SLOTS && ( $last['end'] ?? 0 ) < $bounds[1] );
+			$result[ $date ] = $snapshot['enabled'] ? self::calendar_day( $day, $group, $bounds, $snapshot, $catalogue, $now ) : $day;
+		}
+		return $result;
+	}
+
+	private static function calendar_day( $result, $today, $bounds, $snapshot, $catalogue, $now ) {
 		$boundary = $bounds[1];
 		foreach ( $today['rows'] as $row ) {
 			$live = ! empty( $row['live'] );

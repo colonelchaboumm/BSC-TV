@@ -13,7 +13,7 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 	use BSC_TV_Widget_Style_Controls;
 
 	public function get_name() { return 'bsc-tv-daily-grid'; }
-	public function get_title() { return 'BSC TV — Grille du jour par chaîne'; }
+	public function get_title() { return 'BSC TV — Grille TV par chaîne'; }
 	public function get_icon() { return 'eicon-posts-grid'; }
 	public function get_categories() { return array( 'general' ); }
 	public function get_style_depends() { return array( 'bsc-tv-daily-grid' ); }
@@ -25,15 +25,17 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 		$world = BSC_TV_Stations::brand( 'main' );
 		$france = BSC_TV_Stations::brand( 'fr' );
 
-		$this->start_controls_section( 'grid_content', array( 'label' => 'Programme TV de la journée' ) );
-		$this->add_control( 'title', array( 'label' => 'Titre du widget', 'type' => Controls_Manager::TEXT, 'default' => 'Le programme TV du jour' ) );
+		$this->start_controls_section( 'grid_content', array( 'label' => 'Programme TV sur plusieurs jours' ) );
+		$this->add_control( 'title', array( 'label' => 'Titre du widget', 'type' => Controls_Manager::TEXT, 'default' => 'La grille TV' ) );
 		$this->add_control( 'station', array(
 			'label' => 'Chaînes à afficher',
 			'type' => Controls_Manager::SELECT,
-			'default' => 'both',
+			'default' => 'all',
 			'options' => array( 'both' => 'World et France · une ligne par chaîne', 'all' => 'Toutes les chaînes · une ligne par chaîne' ) + BSC_TV_Stations::choices(),
 		) );
+		$this->add_control( 'days', array( 'label' => 'Nombre de journées à afficher', 'type' => Controls_Manager::SELECT, 'default' => '4', 'options' => array( '1' => 'Aujourd’hui', '2' => 'Aujourd’hui et demain', '3' => 'Aujourd’hui et les deux prochains jours', '4' => 'Aujourd’hui et les trois prochains jours' ) ) );
 		foreach ( array(
+			'hide_empty_days' => 'Masquer les journées futures sans programme',
 			'show_past' => 'Afficher aussi les programmes déjà diffusés',
 			'show_music' => 'Afficher les interludes musicaux',
 			'show_images' => 'Afficher les images des émissions',
@@ -55,7 +57,7 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 		$this->add_control( 'fr_watch_url', array( 'label' => 'Page du live France', 'type' => Controls_Manager::URL, 'options' => array( 'url' ), 'default' => array( 'url' => $france['url'] ), 'condition' => array( 'link_mode' => 'watch', 'station' => array( 'both', 'all', 'fr' ) ) ) );
 		$this->add_control( 'world_logo', array( 'label' => 'Logo World', 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $world['logo'] ), 'condition' => array( 'station' => array( 'both', 'all', 'main' ) ) ) );
 		$this->add_control( 'fr_logo', array( 'label' => 'Logo France', 'type' => Controls_Manager::MEDIA, 'default' => array( 'url' => $france['logo'] ), 'condition' => array( 'station' => array( 'both', 'all', 'fr' ) ) ) );
-		$this->add_control( 'grid_help', array( 'type' => Controls_Manager::RAW_HTML, 'raw' => 'Chaque ligne suit la programmation de sa chaîne dans BSC TV → Le live. Utilisez les flèches ou faites défiler horizontalement pour parcourir la journée. Dans Style → Dimensions et contours, augmentez la largeur d’une heure pour agrandir les programmes.', 'content_classes' => 'elementor-panel-alert elementor-panel-alert-info' ) );
+		$this->add_control( 'grid_help', array( 'type' => Controls_Manager::RAW_HTML, 'raw' => 'Chaque journée affiche une ligne par antenne, selon sa programmation dans BSC TV → Le live. Aujourd’hui et les trois journées suivantes sont affichés par défaut. Utilisez les flèches de chaque jour ou faites défiler horizontalement pour parcourir les horaires. Dans Style → Dimensions et contours, augmentez la largeur d’une heure pour agrandir les programmes.', 'content_classes' => 'elementor-panel-alert elementor-panel-alert-info' ) );
 		$this->end_controls_section();
 
 		$this->start_controls_section( 'grid_colors', array( 'label' => 'Couleurs de la grille', 'tab' => Controls_Manager::TAB_STYLE ) );
@@ -86,6 +88,7 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 		) as $name => $values ) {
 			$this->add_responsive_control( 'grid_' . $name, array( 'label' => $values[0], 'type' => Controls_Manager::SLIDER, 'size_units' => array( 'px' ), 'range' => array( 'px' => array( 'min' => $values[1], 'max' => $values[2] ) ), 'selectors' => array( $root => '--grid-' . str_replace( '_', '-', $name ) . ': {{SIZE}}{{UNIT}};' ) ) );
 		}
+		$this->add_responsive_control( 'grid_day_gap', array( 'label' => 'Espace entre les journées', 'type' => Controls_Manager::SLIDER, 'range' => array( 'px' => array( 'min' => 8, 'max' => 100 ) ), 'selectors' => array( $root => '--grid-day-gap: {{SIZE}}{{UNIT}};' ) ) );
 		$this->bsc_dimensions( 'grid_padding', 'Marges intérieures du widget', $root, 'padding' );
 		$this->bsc_dimensions( 'grid_margin', 'Marges extérieures du widget', $root, 'margin' );
 		$this->bsc_dimensions( 'grid_container_radius', 'Arrondis du widget', $root, 'border-radius', array( 'px', '%' ) );
@@ -113,6 +116,8 @@ final class BSC_TV_Daily_Grid_Widget extends Elementor\Widget_Base {
 			if ( 'times' === $name ) { $selector .= ', ' . $root . ' .bsc-daily-grid__times time'; }
 			$this->add_group_control( Group_Control_Typography::get_type(), array( 'name' => 'grid_' . str_replace( '-', '_', $name ) . '_typography', 'label' => $label, 'selector' => $selector ) );
 		}
+		$this->add_group_control( Group_Control_Typography::get_type(), array( 'name' => 'grid_day_title_typography', 'label' => 'Titres des journées', 'selector' => $root . ' .bsc-daily-grid__day-title' ) );
+		$this->bsc_color( 'grid_day_title_color', 'Couleur des titres de journée', $root . ' .bsc-daily-grid__day-title', 'color' );
 		$this->end_controls_section();
 	}
 
