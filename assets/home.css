@@ -1,0 +1,66 @@
+.bsc-tv-home {
+	--home-accent: var(--bsc-news-accent, #00d1b4); --home-surface: transparent;
+	--home-card: var(--bsc-news-card-background, #bd009f); --home-ink: #fff; --home-muted: #e5e5e5;
+	--home-overlay: rgba(0,0,0,.4); --home-heading: #111; --home-brand-ink: #111; --home-line: #1112;
+	--home-live: #ff414b; --home-row-gap: 32px; --home-gap: 24px; --home-logo-size: 160px;
+	--home-height: 250px; --home-radius: 0px; --home-card-padding: 24px;
+	box-sizing: border-box; inline-size: 100%; min-inline-size: 0; background: var(--home-surface);
+	font-family: var(--e-global-typography-primary-font-family, Roboto), system-ui, sans-serif;
+}
+.bsc-tv-home *, .bsc-tv-home *::before, .bsc-tv-home *::after { box-sizing: inherit; }
+.bsc-tv-home [hidden] { display: none !important; }
+.bsc-tv-home a { color: inherit; text-decoration: none; }
+.bsc-tv-home a:focus-visible { outline: 3px solid var(--home-accent); outline-offset: 3px; }
+.bsc-tv-home .bsc-tv-home__heading { margin: 0 0 32px; color: var(--home-heading); font: inherit; font-size: clamp(2.5rem, 5vw, 5.8rem); font-weight: 900; line-height: .95; letter-spacing: -.05em; text-transform: uppercase; overflow-wrap: anywhere; }
+.bsc-tv-home__rows { display: grid; gap: var(--home-row-gap); }
+.bsc-tv-home__row { display: grid; grid-template-columns: minmax(0, var(--home-logo-size)) minmax(0,1fr); gap: var(--home-gap); min-inline-size: 0; }
+.bsc-tv-home__brand { border-block-start: 6px solid var(--home-accent); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding-block-start: 12px; min-inline-size: 0; color: var(--home-brand-ink); }
+.bsc-tv-home__logo { display: block; inline-size: 100%; aspect-ratio: 1; background: var(--home-logo-background, transparent); border-radius: var(--home-logo-radius, 0); overflow: hidden; }
+.bsc-tv-home__logo img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
+.bsc-tv-home__logo span { display: grid; place-items: center; block-size: 100%; padding: 12px; overflow-wrap: anywhere; font-weight: 900; }
+.bsc-tv-home .bsc-tv-home__station-name { margin: 0; font: inherit; color: inherit; font-weight: 900; font-size: .875rem; line-height: 1.15; text-transform: uppercase; overflow-wrap: anywhere; }
+.bsc-tv-home .bsc-tv-home__watch { display: inline-flex; align-items: center; gap: 10px; padding: 10px 12px; margin-block-start: auto; max-inline-size: 100%; background: var(--home-watch-background, var(--home-accent)); color: var(--home-watch-color,#000); font-size: .75rem; line-height: 1.25; font-weight: 800; text-transform: uppercase; overflow-wrap: anywhere; transition: background-color .18s, color .18s; }
+.bsc-tv-home__watch svg { inline-size: 18px; block-size: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; }
+.bsc-tv-home .bsc-tv-home__watch:is(:hover,:focus-visible) { background: var(--home-watch-hover-background,#111); color: var(--home-watch-hover-color,#fff); }
+.bsc-tv-home .bsc-tv-home__watch:active { background: var(--home-watch-active-background,var(--home-watch-hover-background,#111)); color: var(--home-watch-active-color,var(--home-watch-hover-color,#fff)); }
+.bsc-tv-home__programmes { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap: var(--home-gap); min-inline-size: 0; }
+.bsc-tv-home__programmes--single { grid-template-columns: minmax(0,1fr); }
+.bsc-tv-home__card { display: flex; align-items: flex-end; position: relative; isolation: isolate; overflow: hidden; min-inline-size: 0; min-block-size: var(--home-height); border-radius: var(--home-radius); background: var(--home-card); color: var(--home-ink); }
+.bsc-tv-home__card--next { background: var(--home-next-background,#161616); }
+.bsc-tv-home__media, .bsc-tv-home__media::after { position: absolute; inset: 0; }
+.bsc-tv-home__media { z-index: -1; overflow: hidden; }
+.bsc-tv-home__media img { inline-size: 100%; block-size: 100%; object-fit: cover; transition: transform .45s cubic-bezier(.2,.65,.3,1); }
+.bsc-tv-home__media::after { content: ''; background: linear-gradient(to top,rgba(0,0,0,.88),transparent 90%),var(--home-overlay); }
+.bsc-tv-home__card:is(:hover,:focus-within) .bsc-tv-home__media img { transform: scale(1.045); }
+.bsc-tv-home__card-content { padding: var(--home-card-padding); inline-size: 100%; min-inline-size: 0; }
+.bsc-tv-home__eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-end: 12px; }
+.bsc-tv-home__phase { display: inline-flex; padding: .4em .65em; color: var(--home-phase-color,#000); background: var(--home-phase-background,var(--home-accent)); font-size: .6875rem; font-weight: 900; line-height: 1.2; text-transform: uppercase; letter-spacing: .04em; }
+.bsc-tv-home__card--next .bsc-tv-home__phase { color: var(--home-next-phase-color,#fff); background: var(--home-next-phase-background,#000); }
+.bsc-tv-home__badge { display: inline-flex; align-items: center; gap: 6px; padding: .4em .65em; color: #fff; background: #000; font-size: .6875rem; font-weight: 900; line-height: 1.2; text-transform: uppercase; }
+.bsc-tv-home__badge--live { color: var(--home-live); }
+.bsc-tv-home__badge--live::before { content: ''; inline-size: var(--home-dot-size,7px); block-size: var(--home-dot-size,7px); border-radius: 50%; background: currentColor; animation: bsc-home-live 1.2s ease-in-out infinite; }
+.bsc-tv-home .bsc-tv-home__programme-title { margin: 0; color: var(--home-ink); font: inherit; font-weight: 900; font-size: clamp(1.5rem,2.4vw,2.5rem); line-height: 1; letter-spacing: -.035em; text-transform: uppercase; overflow-wrap: anywhere; }
+.bsc-tv-home__card--next .bsc-tv-home__programme-title { font-size: clamp(1.2rem,2vw,1.75rem); }
+.bsc-tv-home .bsc-tv-home__programme-title a:is(:hover,:focus-visible) { color: var(--home-link-hover,var(--home-accent)); }
+.bsc-tv-home .bsc-tv-home__creator { margin: 12px 0 0; color: var(--home-muted); font: inherit; font-size: .8rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.bsc-tv-home__creator a { text-decoration: underline; text-underline-offset: 3px; }
+.bsc-tv-home__creator a:is(:hover,:focus-visible) { color: var(--home-link-hover,var(--home-accent)); }
+.bsc-tv-home .bsc-tv-home__time { margin: 8px 0 0; color: var(--home-muted); font-size: .75rem; font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.bsc-tv-home__forecast { display: block; margin-block-start: 4px; font-size: .6875rem; font-weight: 400; }
+.bsc-tv-home .bsc-tv-home__empty { margin: 12px 0 0; font-size: 1rem; line-height: 1.4; color: inherit; overflow-wrap: anywhere; }
+.bsc-tv-home .bsc-tv-home__status { margin: 12px 0 0; font-size: .75rem; line-height: 1.4; color: var(--home-brand-ink); }
+.bsc-tv-home__status:empty { display: none; }
+@keyframes bsc-home-live { 50% { opacity: .3; } }
+@media(min-width:768px) { .bsc-tv-home { container: bsc-tv-home / inline-size; } }
+@container bsc-tv-home (max-width:780px) { .bsc-tv-home__programmes { grid-template-columns: minmax(0,1fr); } }
+@media(max-width:767px) {
+	.bsc-tv-home { --home-logo-size: 96px; --home-gap: 16px; --home-card-padding: 20px; --home-height: 220px; }
+	.bsc-tv-home__row { grid-template-columns: minmax(0,1fr); }
+	.bsc-tv-home__brand { display: grid; grid-template-columns: var(--home-logo-size) minmax(0,1fr); align-items: center; gap: 10px 16px; }
+	.bsc-tv-home__logo { grid-column: 1; grid-row: 1 / span 2; }
+	.bsc-tv-home__station-name { grid-column: 2; }
+	.bsc-tv-home .bsc-tv-home__watch { grid-column: 2; margin: 0; justify-self: start; }
+	.bsc-tv-home__programmes { grid-template-columns: minmax(0,1fr); }
+	.bsc-tv-home .bsc-tv-home__heading { font-size: 2.5rem; }
+}
+@media(prefers-reduced-motion:reduce) { .bsc-tv-home__badge--live::before { animation: none; } .bsc-tv-home__media img,.bsc-tv-home__watch { transition: none; } }
