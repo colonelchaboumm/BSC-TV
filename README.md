@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.36.1 · Icône officielle Asie** : utilise l’image ASIAbrew fournie pour la chaîne Asie dans le sélecteur, la pastille, les grilles et l’administration. Le logo provisoire des chaînes déjà créées est remplacé sans modifier les logos personnalisés ni relancer leur préparation. Corrige également la détection des sources protégées par mot de passe pendant la préparation Asie. [Détails](ASIA.md).
+
 **1.36.0 · Chaîne Asie** : troisième antenne indépendante, sélection de huit sources craft beer asiatiques, import partagé une fois par jour et bibliothèque musicale Asie + international limitée aux années 2000–2009. Les Shorts conservent leur durée réelle. Sources, musique, transitions, identité et widgets restent réglables séparément. [Installation et sélection vérifiée](ASIA.md).
 
 **1.35.0 · Sous-titres YouTube** : bouton CC, choix des pistes disponibles et traductions automatiques proposées par le lecteur YouTube, sans réactiver sa barre d’avance. Le choix reste conservé entre programmes et lors du passage World/France dans le widget multichaîne. Activation initiale, langue souhaitée et présentation des commandes sont réglables dans Elementor. [Fonctionnement et disponibilité](CAPTIONS.md).
