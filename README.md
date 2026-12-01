@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.37.0 · Widget TV d’accueil** : nouveau widget Elementor **Accueil · En cours et à suivre**, avec grand logo à gauche et deux cartes à droite dans le style BSC News. Ajout, retrait et réorganisation des chaînes, personnalisation des identités, images, textes, couleurs, contours, boutons et typographies. Actualisation visible uniquement, liens vers le bon onglet du live et aucune intégration vidéo sur l’accueil. [Utilisation](HOME.md).
+
 **1.36.1 · Icône officielle Asie** : utilise l’image ASIAbrew fournie pour la chaîne Asie dans le sélecteur, la pastille, les grilles et l’administration. Le logo provisoire des chaînes déjà créées est remplacé sans modifier les logos personnalisés ni relancer leur préparation. Corrige également la détection des sources protégées par mot de passe pendant la préparation Asie. [Détails](ASIA.md).
 
 **1.36.0 · Chaîne Asie** : troisième antenne indépendante, sélection de huit sources craft beer asiatiques, import partagé une fois par jour et bibliothèque musicale Asie + international limitée aux années 2000–2009. Les Shorts conservent leur durée réelle. Sources, musique, transitions, identité et widgets restent réglables séparément. [Installation et sélection vérifiée](ASIA.md).
