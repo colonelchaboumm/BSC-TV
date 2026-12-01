@@ -1,0 +1,21 @@
+{
+  "checked_at": "2026-12-01",
+  "channels": [
+    {"name":"YONA YONA ALE · Yo-Ho Brewing","url":"https://www.youtube.com/channel/UCO1WDLOiH8paCIcImR7sDYg","country":"Japon","language":"ja","source":"https://yohobrewing.com/","aliases":["https://www.youtube.com/@yohobrewing_official"],"activity":"Brasserie craft japonaise · coulisses et bières"},
+    {"name":"ISEKADO · なりぴーちゃんねる","url":"https://www.youtube.com/channel/UCvfIrI7tHaE26bfUJ3h9e5w","country":"Japon","language":"ja","source":"https://www.biyagura.jp/blog/you-tube-2/","aliases":["https://www.youtube.com/@ISEKADO"],"activity":"Brasserie craft japonaise · brassage et dégustation"},
+    {"name":"Asia Brewers Network","url":"https://www.youtube.com/channel/UCvOQ3LvjZJT0qJ56y_DLoMg","country":"Singapour / Asie","language":"en","source":"https://asiabrewersnetwork.com/insights","aliases":["https://www.youtube.com/@AsiaBrewersNetwork"],"activity":"Entretiens et conférences sur les brasseries asiatiques"},
+    {"name":"Heart of Darkness Craft Brewery","url":"https://www.youtube.com/channel/UCimli3qanGixK-PaYsndNsA","country":"Vietnam","language":"en","source":"https://heartofdarknessbrewery.com/pages/about-us","aliases":["https://www.youtube.com/@HeartofDarknessBrewery"],"activity":"Brasserie craft vietnamienne · bières et coulisses"},
+    {"name":"Young Master Brewery 少爺啤","url":"https://www.youtube.com/@youngmasterbrewery","country":"Hong Kong","language":"zh","source":"https://youngmasterales.com/pages/ym-tv","aliases":[],"activity":"Brasserie craft de Hong Kong · collaborations et festivals"},
+    {"name":"Beer Asia","url":"https://www.youtube.com/channel/UCOysVbI9X8V6l7M9zmE54tw","country":"Asie du Sud-Est","language":"en","source":"https://beerasia.net/","aliases":["https://www.youtube.com/@beerinasia"],"activity":"Découverte de la scène craft beer asiatique"},
+    {"name":"BeerTengoku","url":"https://www.youtube.com/channel/UCi9NrjOdMDUiuX_5--8JWgQ","country":"Japon","language":"en","source":"https://beertengoku.com/","aliases":["https://www.youtube.com/@beertengoku"],"activity":"Média indépendant consacré à la craft beer japonaise"},
+    {"name":"Magpie Brewing Co.","url":"https://www.youtube.com/channel/UC2sptsaU-RwqHu2Du5Y8ydA","country":"Corée du Sud","language":"ko","source":"https://www.magpiebrewing.com/about","aliases":["https://www.youtube.com/@magpiebrewing"],"activity":"Brasserie craft coréenne · Séoul et Jeju"}
+  ],
+  "music": [
+    {"artist":"Hikaru Utada","title":"traveling","year":2001,"region":"asia","youtube_id":"tuyZ9f6mHZk","channel":"Hikaru Utada","source":"https://www.universal-music.co.jp/utada-hikaru/products/toct-4351/"},
+    {"artist":"BoA","title":"No.1","year":2002,"region":"asia","youtube_id":"ceZc-5p3g1w","channel":"SMTOWN","source":"https://www.youtube.com/watch?v=ceZc-5p3g1w"},
+    {"artist":"Girls' Generation","title":"Gee","year":2009,"region":"asia","youtube_id":"U7mPqycQ0tQ","channel":"SMTOWN","source":"https://www.youtube.com/watch?v=U7mPqycQ0tQ"},
+    {"artist":"Modjo","title":"Lady (Hear Me Tonight)","year":2000,"region":"world","youtube_id":"mMfxI3r_LyA","channel":"Modjo","source":"https://www.youtube.com/watch?v=mMfxI3r_LyA"},
+    {"artist":"Gorillaz","title":"Clint Eastwood","year":2001,"region":"world","youtube_id":"1V_xRb0x9aw","channel":"Gorillaz","source":"https://www.youtube.com/watch?v=1V_xRb0x9aw"},
+    {"artist":"Daft Punk","title":"One More Time","year":2001,"region":"world","youtube_id":"FGBhQbmPwH8","channel":"Daft Punk","source":"https://www.youtube.com/watch?v=FGBhQbmPwH8"}
+  ]
+}

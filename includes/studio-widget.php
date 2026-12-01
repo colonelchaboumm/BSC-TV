@@ -37,7 +37,7 @@ final class BSC_TV_Studio_Widget extends Elementor\Widget_Base {
 		$this->add_control( 'title', array( 'label' => 'Titre général (facultatif)', 'type' => Controls_Manager::TEXT, 'default' => '' ) );
 		$this->add_control( 'channels_heading', array( 'label' => 'Texte à gauche des chaînes', 'type' => Controls_Manager::TEXTAREA, 'rows' => 2, 'default' => 'Vos chaînes craft beer', 'dynamic' => array( 'active' => true ), 'description' => 'Laissez vide pour masquer ce texte. Sur mobile, il passe au-dessus des logos.' ) );
 		$this->add_control( 'channel_mode', array( 'label' => 'Chaînes proposées', 'type' => Controls_Manager::SELECT, 'options' => array( 'selection' => 'Ma sélection', 'all' => 'Toutes les chaînes actives' ), 'default' => 'selection' ) );
-		$this->add_control( 'channels', array( 'label' => 'Choix et ordre des chaînes', 'type' => Controls_Manager::SELECT2, 'multiple' => true, 'options' => BSC_TV_Stations::choices(), 'default' => array( 'main', 'fr' ), 'condition' => array( 'channel_mode' => 'selection' ) ) );
+		$this->add_control( 'channels', array( 'label' => 'Choix et ordre des chaînes', 'type' => Controls_Manager::SELECT2, 'multiple' => true, 'options' => BSC_TV_Stations::choices(), 'default' => BSC_TV_Studio::default_channels(), 'condition' => array( 'channel_mode' => 'selection' ) ) );
 		$this->add_control( 'initial_station', array( 'label' => 'Chaîne ouverte au chargement', 'type' => Controls_Manager::SELECT, 'options' => BSC_TV_Stations::choices(), 'default' => 'main' ) );
 		$repeater = new Elementor\Repeater();
 		$repeater->add_control( 'station_id', array( 'label' => 'Chaîne', 'type' => Controls_Manager::SELECT, 'options' => BSC_TV_Stations::choices(), 'default' => 'main' ) );
