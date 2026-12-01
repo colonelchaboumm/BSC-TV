@@ -72,6 +72,16 @@ foreach ( $clips as $clip ) {
 asia_check( $old_music === get_post_meta( $approved, BSC_TV_Music::META, true ), 'Copying music never edits the original World clip' );
 $initial_posts = wp_count_posts( BSC_TV_Music::POST )->publish;
 asia_check( $report === BSC_TV_Asia::ensure() && $initial_posts === wp_count_posts( BSC_TV_Music::POST )->publish, 'Repeated administration visits leave source/clip IDs and the setup report stable' );
+asia_check( BSC_TV_URL . 'assets/media/station-asia.png' === BSC_TV_Stations::brand( 'asia' )['logo'] && IMAGETYPE_PNG === getimagesize( BSC_TV_DIR . 'assets/media/station-asia.png' )[2], 'A new Asia station uses the supplied PNG icon' );
+$identities = get_option( BSC_TV_Stations::REGISTRY ); $identities['asia']['logo'] = BSC_TV_URL . 'assets/media/station-asia.svg';
+update_option( BSC_TV_Stations::REGISTRY, $identities, false );
+asia_check( BSC_TV_URL . 'assets/media/station-asia.png' === BSC_TV_Stations::brand( 'asia' )['logo'] && BSC_TV_Asia::ensure() === $report, 'Existing prepared stations upgrade the placeholder without rerunning setup' );
+asia_check( get_option( BSC_TV_Stations::REGISTRY ) === $identities && $initial_posts === wp_count_posts( BSC_TV_Music::POST )->publish, 'Reading the new default image does not rewrite saved identities or music' );
+$identities['asia']['logo'] = 'https://example.com/custom-asia.png'; update_option( BSC_TV_Stations::REGISTRY, $identities, false );
+asia_check( 'https://example.com/custom-asia.png' === BSC_TV_Stations::brand( 'asia' )['logo'], 'A custom station logo takes precedence over the new bundled icon' );
+$override = BSC_TV_Studio::channels( array( 'channels' => array( 'asia' ), 'channel_identity' => array( array( 'station_id' => 'asia', 'logo' => array( 'url' => 'https://example.com/elementor-asia.png' ) ) ) ) );
+asia_check( 'https://example.com/elementor-asia.png' === $override['asia']['logo'], 'Explicit Elementor identity overrides remain intact' );
+$identities['asia']['logo'] = BSC_TV_URL . 'assets/media/station-asia.png'; update_option( BSC_TV_Stations::REGISTRY, $identities, false );
 $now = time(); $shows = array();
 foreach ( array_slice( $report['source_ids'], 0, 3 ) as $index => $channel ) {
 	foreach ( array( 45, 2700 ) as $i => $duration ) {
@@ -125,5 +135,14 @@ asia_check( array( 'ids' => array( $existing ) ) === get_option( 'bsc_tv_station
 BSC_TV_Stations::manage( 'archive', 'asia' );
 unset( $resumed['version'] ); update_option( BSC_TV_Asia::REPORT, $resumed, false ); $archived = BSC_TV_Asia::ensure();
 asia_check( ! BSC_TV_Stations::valid( 'asia' ) && 'existing' === $archived['status'], 'An archived Asia station is never restored automatically' );
+// A protected source must be recognized without publishing a duplicate during a fresh preparation.
+$rows = get_option( BSC_TV_Stations::REGISTRY ); unset( $rows['asia'] ); update_option( BSC_TV_Stations::REGISTRY, $rows, false );
+delete_option( BSC_TV_Asia::REPORT ); delete_option( 'bsc_tv_station_sources_asia' );
+wp_update_post( array( 'ID' => $existing, 'post_password' => 'fixture-private' ) );
+$source_count = count( get_posts( array( 'post_type' => BSC_TV_Content::CHANNEL, 'post_status' => array( 'publish', 'trash' ), 'posts_per_page' => -1 ) ) );
+$protected = BSC_TV_Asia::ensure();
+asia_check( ! is_wp_error( $protected ) && ! in_array( $existing, $protected['source_ids'], true ) && in_array( $manifest['channels'][0]['name'], $protected['held_sources'], true ), 'Password-protected starter sources remain held out of Asia programming' );
+asia_check( $source_count === count( get_posts( array( 'post_type' => BSC_TV_Content::CHANNEL, 'post_status' => array( 'publish', 'trash' ), 'posts_per_page' => -1 ) ) ), 'Protected sources are not duplicated as public channels' );
+asia_check( ! isset( BSC_TV_Player_Import::channels()[ $existing ] ), 'A protected source remains excluded from the daily importer' );
 asia_check( ! $requests && ! wp_next_scheduled( BSC_TV_Player_Import::JOB ), 'All setup, rendering and channel-switch checks remain local, without import cron: ' . implode( ', ', array_map( static function ( $url ) { return wp_parse_url( $url, PHP_URL_HOST ); }, $requests ) ) );
 echo "OK {$checks} Asia WordPress/Elementor checks.\n";

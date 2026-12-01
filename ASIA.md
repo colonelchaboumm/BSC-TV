@@ -54,7 +54,9 @@ Les filtres d’origine s’enregistrent désormais dans les formulaires de clip
 
 Dans **Télévision et programme multichaîne**, les nouveaux réglages par défaut incluent World, France et Asie. Les sélections explicites déjà enregistrées sont conservées : ajouter **Chaîne Asie · BSC TV** dans **Choix et ordre des chaînes**, ou choisir **Toutes les chaînes actives**. La grille TV et la pastille proposent également le mode **Toutes les chaînes**.
 
-L’URL `/le-live/?bsc_tv_channel=asia` ouvre l’onglet Asie si le widget de cette page inclut cette chaîne. Le changement de chaîne actualise le lecteur et le programme du jour ensemble, sans maintenir plusieurs lecteurs actifs. Le logo Asie fourni est un repère typographique remplaçable depuis le tableau de bord ou Elementor.
+L’URL `/le-live/?bsc_tv_channel=asia` ouvre l’onglet Asie si le widget de cette page inclut cette chaîne. Le changement de chaîne actualise le lecteur et le programme du jour ensemble, sans maintenir plusieurs lecteurs actifs. Depuis la version 1.36.1, le logo est l’image **ASIAbrew.png** fournie par BSC, intégrée sans retouche dans `assets/media/station-asia.png`. L’ancien repère typographique est remplacé à la lecture des réglages des chaînes existantes, sans réimport ni modification de leurs horloges. Les logos personnalisés restent prioritaires et l’image reste remplaçable depuis le tableau de bord ou Elementor. L’ancien fichier SVG reste fourni pour les liens déjà enregistrés.
+
+La recherche des sources existantes inclut désormais les fiches protégées par mot de passe : la préparation ne doit pas créer une copie publique d’une source volontairement masquée. Ces sources restent exclues de la sélection et de l’import automatique.
 
 Les widgets dédiés restent disponibles : `[bsc_tv_player station="asia"]`, `[bsc_tv_day station="asia"]`, `[bsc_tv_daily_grid station="asia"]`. Polices, couleurs, contrôles, logos et mise en page utilisent les réglages Elementor existants.
 

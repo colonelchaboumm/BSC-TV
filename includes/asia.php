@@ -53,7 +53,7 @@ final class BSC_TV_Asia {
 					add_option( self::key( BSC_TV_Music::SETTINGS ), array( 'enabled' => true, 'flexible' => true, 'threshold' => 40, 'year_min' => 2000, 'year_max' => 2009, 'region_filter' => 'asia_world', 'bands' => $bands ), '', false );
 					$report['owned'] = true; $report['status'] = 'installing';
 					update_option( self::REPORT, $report, false );
-					$rows[ self::ID ] = array( 'name' => 'Brewers Television Asia', 'label' => 'Chaîne Asie · BSC TV', 'logo' => BSC_TV_URL . 'assets/media/station-asia.svg', 'url' => BSC_TV_Display::LIVE_PAGE . '?bsc_tv_channel=asia', 'language' => 'all', 'color' => '#d94136', 'archived' => false );
+					$rows[ self::ID ] = array( 'name' => 'Brewers Television Asia', 'label' => 'Chaîne Asie · BSC TV', 'logo' => BSC_TV_URL . 'assets/media/station-asia.png', 'url' => BSC_TV_Display::LIVE_PAGE . '?bsc_tv_channel=asia', 'language' => 'all', 'color' => '#d94136', 'archived' => false );
 					update_option( BSC_TV_Stations::REGISTRY, $rows, false );
 					if ( ! BSC_TV_Stations::valid( self::ID ) ) { return self::failure( $report, 'La chaîne Asie n’a pas pu être enregistrée.' ); }
 				}
@@ -94,7 +94,8 @@ final class BSC_TV_Asia {
 	}
 	private static function channel_index() {
 		$index = array();
-		foreach ( BSC_TV_Content::posts( BSC_TV_Content::CHANNEL, array( 'publish', 'draft', 'pending', 'private', 'future', 'trash', BSC_TV_Content::ARCHIVED ) ) as $post ) {
+		// Identity lookup includes protected sources; public eligibility is checked separately.
+		foreach ( get_posts( array( 'post_type' => BSC_TV_Content::CHANNEL, 'post_status' => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash', BSC_TV_Content::ARCHIVED ), 'posts_per_page' => -1, 'orderby' => 'ID', 'order' => 'ASC', 'update_post_term_cache' => false ) ) as $post ) {
 			$data = BSC_TV_Content::data( $post->ID );
 			if ( 'youtube' !== ( $data['platform'] ?? '' ) || empty( $data['url'] ) ) { continue; }
 			$index[ BSC_TV_Content::channel_identity( 'youtube', $data['url'] ) ][] = $post->ID;

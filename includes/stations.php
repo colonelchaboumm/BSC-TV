@@ -17,6 +17,8 @@ final class BSC_TV_Stations {
 		foreach ( (array) get_option( self::REGISTRY, array() ) as $id => $row ) {
 			if ( ! is_string( $id ) || ! preg_match( '/^[a-z][a-z0-9_-]{0,31}$/D', $id ) || ! is_array( $row ) ) { continue; }
 			$defaults[ $id ] = self::normalize( $row, $defaults[ $id ] ?? array() );
+			// Upgrade the bundled placeholder at read time, without rewriting clocks or custom identities.
+			if ( 'asia' === $id && BSC_TV_URL . 'assets/media/station-asia.svg' === $defaults[ $id ]['logo'] ) { $defaults[ $id ]['logo'] = BSC_TV_URL . 'assets/media/station-asia.png'; }
 		}
 		self::$registry = $defaults;
 		return self::$registry;
