@@ -1,5 +1,7 @@
 # BSC TV
 
+**1.36.0 · Chaîne Asie** : troisième antenne indépendante, sélection de huit sources craft beer asiatiques, import partagé une fois par jour et bibliothèque musicale Asie + international limitée aux années 2000–2009. Les Shorts conservent leur durée réelle. Sources, musique, transitions, identité et widgets restent réglables séparément. [Installation et sélection vérifiée](ASIA.md).
+
 **1.35.0 · Sous-titres YouTube** : bouton CC, choix des pistes disponibles et traductions automatiques proposées par le lecteur YouTube, sans réactiver sa barre d’avance. Le choix reste conservé entre programmes et lors du passage World/France dans le widget multichaîne. Activation initiale, langue souhaitée et présentation des commandes sont réglables dans Elementor. [Fonctionnement et disponibilité](CAPTIONS.md).
 
 **1.34.2 · Titre du choix des chaînes** : « Vos chaînes craft beer » s’affiche en grand à gauche des logos dans le widget Télévision et programme multichaîne. Texte, police, taille, couleur, largeur, alignement et espacements sont personnalisables dans Elementor. Sur mobile, le texte passe au-dessus des chaînes ; un texte vide masque la zone. [Utilisation](STUDIO.md).

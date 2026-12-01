@@ -32,7 +32,7 @@ final class BSC_TV_Music {
 			'enabled' => ! empty( $input['enabled'] ), 'threshold' => max( 1, min( 600, (int) ( $input['threshold'] ?? 40 ) ) ),
 			'year_min' => empty( $input['year_min'] ?? ( 'fr' === BSC_TV_Stations::current() ? 1990 : 0 ) ) ? 0 : max( 1900, min( 2100, (int) ( $input['year_min'] ?? 1990 ) ) ),
 			'year_max' => empty( $input['year_max'] ?? ( 'fr' === BSC_TV_Stations::current() ? 1999 : 0 ) ) ? 0 : max( 1900, min( 2100, (int) ( $input['year_max'] ?? 1999 ) ) ),
-			'region_filter' => in_array( $input['region_filter'] ?? '', array( 'all', 'fr', 'us', 'other' ), true ) ? $input['region_filter'] : ( 'fr' === BSC_TV_Stations::current() ? 'fr' : 'all' ),
+			'region_filter' => in_array( $input['region_filter'] ?? '', array( 'all', 'fr', 'us', 'other', 'asia', 'world', 'asia_world' ), true ) ? $input['region_filter'] : ( 'fr' === BSC_TV_Stations::current() ? 'fr' : 'all' ),
 			'flexible' => ! empty( $input['flexible'] ), 'repeat_hours' => max( 0, min( 720, (float) ( $input['repeat_hours'] ?? 6 ) ) ),
 			'disable_policy' => 'interrupt' === ( $input['disable_policy'] ?? '' ) ? 'interrupt' : 'finish',
 			'live_policy' => 'finish' === ( $input['live_policy'] ?? '' ) ? 'finish' : 'interrupt',
@@ -95,7 +95,11 @@ final class BSC_TV_Music {
 		$cached = get_transient( BSC_TV_Stations::key( self::CACHE ) );
 		if ( is_array( $cached ) ) { return $cached; }
 		$clips = array();
-		foreach ( get_posts( array( 'post_type' => self::POST, 'post_status' => 'publish', 'posts_per_page' => 1000, 'orderby' => 'ID', 'order' => 'ASC', 'update_post_term_cache' => false ) ) as $post ) {
+		// Scope before the limit: libraries on later stations must not disappear after 1,000 global records.
+		$station = BSC_TV_Stations::current();
+		$scope = array( array( 'key' => self::META, 'value' => 's:7:"station";s:' . strlen( $station ) . ':"' . $station . '";', 'compare' => 'LIKE' ) );
+		if ( 'main' === $station ) { $scope['relation'] = 'OR'; $scope[] = array( 'key' => self::META, 'value' => 's:7:"station";', 'compare' => 'NOT LIKE' ); }
+		foreach ( get_posts( array( 'post_type' => self::POST, 'post_status' => 'publish', 'posts_per_page' => 1000, 'orderby' => 'ID', 'order' => 'ASC', 'meta_query' => $scope, 'update_post_term_cache' => false ) ) as $post ) {
 			$clip = (array) get_post_meta( $post->ID, self::META, true );
 			if ( ( $clip['station'] ?? 'main' ) !== BSC_TV_Stations::current() ) { continue; }
 			$clips[ $post->ID ] = $clip + array( 'id' => $post->ID );
@@ -109,7 +113,9 @@ final class BSC_TV_Music {
 	public static function in_selection( $clip, $settings = null ) {
 		$settings = $settings ?? self::settings();
 		$year = (int) ( $clip['year'] ?? 0 );
-		return ( ! $settings['year_min'] || $year >= $settings['year_min'] ) && ( ! $settings['year_max'] || ( $year && $year <= $settings['year_max'] ) ) && ( 'all' === $settings['region_filter'] || $settings['region_filter'] === ( $clip['region'] ?? 'other' ) );
+		$region = $clip['region'] ?? 'other';
+		$region_matches = 'all' === $settings['region_filter'] || $settings['region_filter'] === $region || ( 'asia_world' === $settings['region_filter'] && in_array( $region, array( 'asia', 'world' ), true ) );
+		return ( ! $settings['year_min'] || $year >= $settings['year_min'] ) && ( ! $settings['year_max'] || ( $year && $year <= $settings['year_max'] ) ) && $region_matches;
 	}
 	private static function media_url( $id, $type ) {
 		return $id && 0 === strpos( (string) get_post_mime_type( $id ), $type . '/' ) ? BSC_TV_Content::url( wp_get_attachment_url( $id ) ) : '';

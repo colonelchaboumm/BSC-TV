@@ -78,7 +78,7 @@ final class BSC_TV_Music_Admin {
 			'station' => BSC_TV_Stations::current(), 'artist' => sanitize_text_field( $input['artist'] ?? '' ), 'title' => sanitize_text_field( $input['title'] ?? '' ),
 			'year' => empty( $input['year'] ) ? 0 : max( 1900, min( 2100, (int) $input['year'] ) ),
 			'categories' => array_values( array_intersect( (array) ( $input['categories'] ?? array() ), array( 'morning', 'day', 'evening', 'night' ) ) ),
-			'region' => in_array( $input['region'] ?? '', array( 'us', 'fr', 'other' ), true ) ? $input['region'] : 'other',
+			'region' => in_array( $input['region'] ?? '', array( 'us', 'fr', 'other', 'asia', 'world' ), true ) ? $input['region'] : 'other',
 			'youtube_id' => $resource['id'], 'url' => 'https://www.youtube.com/watch?v=' . $resource['id'],
 			'channel' => sanitize_text_field( $input['channel'] ?? '' ), 'duration' => max( 0, min( 3600, (int) ( $input['duration'] ?? 0 ) ) ),
 			'image' => BSC_TV_Content::url( $input['image'] ?? '' ), 'active' => ! empty( $input['active'] ), 'official' => ! empty( $input['official'] ),
@@ -196,7 +196,7 @@ final class BSC_TV_Music_Admin {
 		self::checkbox( 'music[enabled]', 'Activer les interludes musicaux', $config['enabled'] );
 		self::input( 'music[year_min]', 'Année du morceau · début (0 : sans minimum)', $config['year_min'], 'number', 'min="0" max="2100"' );
 		self::input( 'music[year_max]', 'Année du morceau · fin (0 : sans maximum)', $config['year_max'], 'number', 'min="0" max="2100"' );
-		self::select( 'music[region_filter]', 'Sélection musicale', $config['region_filter'], array( 'all' => 'Toutes les sélections', 'fr' => 'Hip-hop / rap français', 'us' => 'Hip-hop / rap américain', 'other' => 'Autres références' ) );
+		self::select( 'music[region_filter]', 'Sélection musicale', $config['region_filter'], array( 'all' => 'Toutes les sélections', 'fr' => 'Hip-hop / rap français', 'us' => 'Hip-hop / rap américain', 'other' => 'Autres références', 'asia' => 'Artistes asiatiques', 'world' => 'Sélection internationale', 'asia_world' => 'Asie + international' ) );
 		echo '<p class="description">La chaîne 2 démarre sur le hip-hop / rap français de 1990 à 1999. L’année du morceau et la sélection se renseignent dans chaque clip ; la date de mise en ligne YouTube ne les remplace pas. Avec un filtre de période, les années absentes sont exclues.</p>';
 		self::input( 'music[threshold]', 'Durée minimale d’émission, en minutes (incluse)', $config['threshold'], 'number', 'min="1" max="600" required' );
 		self::checkbox( 'music[flexible]', 'Autoriser l’insertion entre les émissions automatiques avec recalcul des horaires', $config['flexible'] );
@@ -251,7 +251,7 @@ final class BSC_TV_Music_Admin {
 		if ( ! empty( $clip['origin_playlist'] ) ) { echo '<p class="description">Clip importé depuis une playlist. Vérifiez le titre, l’artiste éventuellement suggéré, la source officielle et les autorisations avant activation.</p>'; }
 		foreach ( array( 'url' => 'URL officielle YouTube', 'artist' => 'Artiste', 'title' => 'Titre', 'year' => 'Année', 'channel' => 'Chaîne YouTube d’origine', 'duration' => 'Durée exacte (secondes, obligatoire pour diffuser)', 'image' => 'URL de la miniature' ) as $key => $label ) { self::input( 'clip[' . $key . ']', $label, $clip[ $key ] ?? '', in_array( $key, array( 'year', 'duration' ), true ) ? 'number' : ( in_array( $key, array( 'url', 'image' ), true ) ? 'url' : 'text' ), 'url' === $key ? 'required' : '' ); }
 		foreach ( $names as $key => $name ) { echo '<p><label><input type="checkbox" name="clip[categories][]" value="' . esc_attr( $key ) . '" ' . checked( in_array( $key, $clip['categories'] ?? array(), true ), true, false ) . '> ' . esc_html( $name ) . '</label></p>'; }
-		self::select( 'clip[region]', 'Alternance hip-hop', $clip['region'] ?? 'other', array( 'us' => 'Rap américain', 'fr' => 'Rap français', 'other' => 'Autre' ) );
+		self::select( 'clip[region]', 'Origine / sélection', $clip['region'] ?? 'other', array( 'us' => 'Rap américain', 'fr' => 'Rap français', 'other' => 'Autre', 'asia' => 'Artistes asiatiques', 'world' => 'Sélection internationale' ) );
 		self::checkbox( 'clip[active]', 'Clip actif', ! empty( $clip['active'] ) ); self::checkbox( 'clip[official]', 'J’ai vérifié que cette URL appartient à une source officielle', ! empty( $clip['official'] ) );
 		self::checkbox( 'clip[manual_available]', 'Lecture et durée vérifiées manuellement (sans vérification API disponible)', 'available' === ( $clip['availability'] ?? '' ) );
 		echo '<p>Disponibilité connue : <strong>' . esc_html( $clip['availability'] ?? 'non vérifiée' ) . '</strong>. Une restriction confirmée par l’API ne peut pas être levée par la case manuelle.</p>';

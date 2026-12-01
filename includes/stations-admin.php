@@ -94,6 +94,7 @@ final class BSC_TV_Stations_Admin {
 	public static function page() {
 		if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Action réservée aux administrateurs.', '', array( 'response' => 403 ) ); }
 		echo '<div class="wrap bsc-stations-dashboard"><h1>BSC TV · Tableau de bord des chaînes</h1><p>Une programmation, un lecteur, une bibliothèque musicale et des transitions indépendants pour chaque chaîne. L’import des sources reste commun, une fois par jour.</p>';
+		BSC_TV_Asia::notice();
 		$notice = get_transient( 'bsc_tv_stations_notice_' . get_current_user_id() );
 		if ( $notice ) { delete_transient( 'bsc_tv_stations_notice_' . get_current_user_id() ); echo '<div class="notice ' . ( $notice[1] ? 'notice-error' : 'notice-success' ) . '"><p>' . esc_html( $notice[0] ) . '</p></div>'; }
 		$report = (array) get_option( BSC_TV_Player_Daily::REPORT, array() );

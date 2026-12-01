@@ -65,7 +65,7 @@ final class BSC_TV_Studio {
 	}
 	public static function channels( $settings ) {
 		$available = BSC_TV_Stations::choices(); $rows = array();
-		$selection = $settings['channels'] ?? array( 'main', 'fr' );
+		$selection = $settings['channels'] ?? self::default_channels();
 		if ( 'all' === ( $settings['channel_mode'] ?? '' ) ) { $selection = array_keys( $available ); }
 		if ( is_string( $selection ) ) { $selection = explode( ',', $selection ); }
 		foreach ( array_slice( (array) $selection, 0, 20 ) as $id ) {
@@ -80,6 +80,7 @@ final class BSC_TV_Studio {
 		}
 		return $rows;
 	}
+	public static function default_channels() { return array_values( array_filter( array( 'main', 'fr', 'asia' ), array( 'BSC_TV_Stations', 'valid' ) ) ); }
 	public static function render( $settings = array() ) {
 		$settings = (array) $settings; $channels = self::channels( $settings );
 		if ( ! $channels ) { return '<p>Aucune chaîne sélectionnée pour ce widget.</p>'; }
