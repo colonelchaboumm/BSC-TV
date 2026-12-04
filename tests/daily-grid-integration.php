@@ -133,6 +133,10 @@ foreach ( array( '2026-03-29 12:00:00' => 23, '2026-10-25 12:00:00' => 25 ) as $
 		preg_match( '/--grid-width:\s*([0-9.]+)%/', $card->getAttribute( 'style' ), $width );
 		grid_check( isset( $left[1], $width[1] ) && 0.0 === (float) $left[1] && abs( (float) $width[1] - 100 / ( 2 * $hours ) ) < .01, 'DST card placement uses elapsed seconds within the full local day' );
 	}
+	$short_start = $dst_bounds[0] + 8 * HOUR_IN_SECONDS + 4;
+	$snapshot['items'] = array( array_replace( $item, array( 'key' => 'short-time-fixture', 'start' => $short_start, 'end' => $short_start + 40, 'display_start' => $short_start, 'display_end' => $short_start + 40, 'on_air' => false, 'phase' => 'future' ) ) );
+	$short_grid = BSC_TV_Daily_Grid::markup( $default, array( 'main' => $snapshot ), $timestamp, $dst_bounds );
+	grid_check( preg_match( '/class="bsc-daily-grid__times">\d{2}:\d{2}:\d{2} – \d{2}:\d{2}:\d{2}<\/span>/', $short_grid ), 'The ' . $hours . '-hour TV grid labels a forty-second Short with its actual start and end seconds' );
 	$hostile_item = array_replace( $item, array( 'title' => '<script>alert(1)</script>Beer <b>title</b>', 'creator' => '<img src=x onerror=alert(1)>Creator', 'url' => 'javascript:alert(1)', 'profile_url' => 'javascript:alert(1)', 'image' => 'javascript:alert(1)', 'music' => array( 'artist' => 'Music artist', 'title' => 'Music title' ), 'on_air' => false, 'phase' => 'future' ) );
 	$snapshot['items'] = array( $item, array_replace( $hostile_item, array( 'key' => 'synthetic-music', 'start' => $dst_bounds[0] + 1800, 'end' => $dst_bounds[0] + 2100, 'display_start' => $dst_bounds[0] + 1800, 'display_end' => $dst_bounds[0] + 2100 ) ) );
 	$hostile = BSC_TV_Daily_Grid::markup( BSC_TV_Daily_Grid::config( array( 'days' => 1, 'station' => 'main', 'link_mode' => 'source' ) ), array( 'main' => $snapshot ), $timestamp, $dst_bounds );

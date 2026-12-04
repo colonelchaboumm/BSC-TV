@@ -13,12 +13,23 @@
 			this.visible = !window.IntersectionObserver;
 			this.disposed = false;
 			this.lastRequest = -Infinity;
+			this.pending = null;
 			try {
 				this.url = new URL(root.dataset.bscDay, document.baseURI);
 				if (this.url.origin !== new URL(document.baseURI).origin || !['http:', 'https:'].includes(this.url.protocol) || !(/\/bsc-tv\/v1\/day\/?$/.test(this.url.pathname) || this.url.searchParams.get('rest_route') === '/bsc-tv/v1/day')) return;
 			} catch { return; }
 			this.loadMore = () => this.refresh(true);
 			this.more?.addEventListener('click', this.loadMore);
+			this.focusout = () => {
+				window.clearTimeout(this.focusTimer);
+				this.focusTimer = window.setTimeout(() => {
+					if (this.pending && !this.content.contains(document.activeElement)) {
+						const pending = this.pending;
+						this.apply(pending.data, pending.expand);
+					}
+				}, 0);
+			};
+			this.content.addEventListener('focusout', this.focusout);
 			this.visibility = () => {
 				if (!this.root.isConnected) { this.dispose(); return; }
 				if (document.hidden) window.clearTimeout(this.timer);
@@ -37,6 +48,18 @@
 		schedule(seconds) {
 			window.clearTimeout(this.timer);
 			if (!this.disposed && this.visible && !document.hidden) this.timer = window.setTimeout(() => this.refresh(), Math.max(5, Math.min(60, Number(seconds) || 60)) * 1000);
+		}
+		apply(data, expand) {
+			if (this.disposed || !this.root.isConnected) return;
+			if (this.content.contains(document.activeElement)) { this.pending = { data, expand }; return; }
+			this.pending = null;
+			if (this.content.innerHTML !== data.html) this.content.innerHTML = data.html;
+			this.page = data.page;
+			this.date = data.date;
+			if (this.more) this.more.hidden = !data.has_more;
+			this.status.textContent = expand ? (data.has_more ? 'Programmes supplémentaires affichés.' : 'Tous les programmes disponibles de la journée sont affichés.') : '';
+			// Keep keyboard focus reachable when the final load hides its button.
+			if (expand && this.more?.hidden && document.activeElement === this.more) { this.status.tabIndex = -1; this.status.focus(); }
 		}
 		async refresh(expand = false) {
 			if (!this.root.isConnected) { this.dispose(); return; }
@@ -58,17 +81,8 @@
 				const data = await response.json();
 				if (typeof data.html !== 'string' || !Number.isInteger(data.page) || data.page < 1 || data.page > 500 || typeof data.has_more !== 'boolean' || !/^\d{4}-\d{2}-\d{2}$/.test(data.date)) throw new Error('Invalid response');
 				if (this.disposed || !this.root.isConnected) return;
-				// This fragment is generated and escaped by the same-origin day-view.php.
-				// Do not replace a keyboard user's focused link during an update.
-				if (!this.content.contains(document.activeElement)) {
-					if (this.content.innerHTML !== data.html) this.content.innerHTML = data.html;
-					this.page = data.page;
-					this.date = data.date;
-					if (this.more) this.more.hidden = !data.has_more;
-				}
-				this.status.textContent = expand ? (data.has_more ? 'Programmes supplémentaires affichés.' : 'Tous les programmes disponibles de la journée sont affichés.') : '';
-				// Keep keyboard focus reachable when the final load hides its button.
-				if (expand && this.more?.hidden && document.activeElement === this.more) { this.status.tabIndex = -1; this.status.focus(); }
+				// Preserve a focused programme link, then apply the newest fragment on blur.
+				this.apply(data, expand);
 				next = data.poll_after;
 			} catch (error) {
 				if (!this.disposed && error.name !== 'AbortError') this.status.textContent = 'Actualisation indisponible. Le programme affiché est conservé.';
@@ -83,10 +97,13 @@
 		dispose() {
 			this.disposed = true;
 			window.clearTimeout(this.timer);
+			window.clearTimeout(this.focusTimer);
 			this.controller?.abort();
 			this.observer?.disconnect();
+			this.content?.removeEventListener('focusout', this.focusout);
 			document.removeEventListener('visibilitychange', this.visibility);
 			this.more?.removeEventListener('click', this.loadMore);
+			this.pending = null;
 		}
 	}
 	function init(scope = document) {

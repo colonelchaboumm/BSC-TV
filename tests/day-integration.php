@@ -77,6 +77,10 @@ $render_creator = static function ( $item, $overrides = array() ) use ( $day ) {
 	require BSC_TV_DIR . 'includes/day-view.php';
 	return ob_get_clean();
 };
+$short = array_replace( $with_profile, array( 'key' => 'short-time-fixture', 'start' => $bounds[0] + 8 * HOUR_IN_SECONDS + 4, 'end' => $bounds[0] + 8 * HOUR_IN_SECONDS + 44, 'display_start' => $bounds[0] + 8 * HOUR_IN_SECONDS + 4, 'display_end' => $bounds[0] + 8 * HOUR_IN_SECONDS + 44 ) );
+$short_html = $render_creator( $short );
+day_check( preg_match( '/<time[^>]*>\d{2}:\d{2}:\d{2}<\/time><span>\d{2}:\d{2}:\d{2}<\/span>/', $short_html ), 'A forty-second Short shows its real second precision in the default daily list' );
+day_check( preg_match( '/<time[^>]*>\d{2}:\d{2}<\/time><span>\d{2}:\d{2}<\/span>/', $render_creator( $short, array( 'time_precision' => 'minutes' ) ) ), 'The editor may still select minute precision explicitly' );
 $duplicate_creator = array_replace( $with_profile, array( 'channel' => $with_profile['creator'] ) );
 $single_creator = $render_creator( $duplicate_creator );
 day_check( 1 === substr_count( $single_creator, esc_html( $with_profile['creator'] ) ) && false === strpos( $single_creator, 'class="bsc-day__channel"' ) && false !== strpos( $single_creator, '<a href="' . esc_url( $with_profile['profile_url'] ) . '">' ), 'Identical channel and creator names appear once, preserving the clickable BSC BDD creator' );

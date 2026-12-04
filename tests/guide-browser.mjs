@@ -45,7 +45,14 @@ document.activeElement=null;scene.days[0].querySelector('.bsc-guide__scroll').sc
 check(scene.content.innerHTML===html&&!scene.weeks[1].hidden&&scene.days[0].querySelector('.bsc-guide__scroll').scrollLeft===240,'Refresh preserves expanded dates and horizontal programme position');
 const link=new Node();link.parent=scene.content;document.activeElement=link;html='Another timetable';await poll();
 check(scene.content.innerHTML==='Changed timetable','A focused programme link is never replaced during refresh');
-document.activeElement=null;await poll();check(scene.content.innerHTML===html,'Refresh resumes when keyboard focus leaves the programme');
+document.activeElement=null;const beforeBlur=calls.length;scene.content.events.get('focusout')();await advance(0);
+check(scene.content.innerHTML===html&&calls.length===beforeBlur,'The refreshed grid appears immediately after focus leaves, without another request');
+await poll();check(scene.content.innerHTML===html,'The next timed refresh keeps the grid applied on blur');
+document.activeElement=link;html='';await poll();
+check(scene.content.innerHTML==='Another timetable','An empty guide response also waits for a focused link');
+document.activeElement=null;scene.content.events.get('focusout')();await advance(0);
+check(scene.content.innerHTML==='', 'An empty guide response is shown when focus leaves');
+html='Another timetable';await poll();
 document.hidden=true;const hiddenCalls=calls.length;await poll();check(calls.length===hiddenCalls,'A hidden tab stops guide requests');
 document.hidden=false;html='Visible timetable';events.get('visibilitychange')();await flush();check(scene.content.innerHTML===html,'Returning to the page resumes the programme');
 stalled=true;await poll();const pending=calls.at(-1).options.signal;await advance(12000);
