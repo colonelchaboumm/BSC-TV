@@ -29,7 +29,8 @@
 						$label = $is_live ? 'LIVE' : ( $music ? 'Musique' : ( 'current' === $phase ? 'En cours' : ( 'past' === $phase ? 'Diffusé' : 'À venir' ) ) );
 						$href = 'watch' === $config['link_mode'] ? $watch_url : ( 'source' === $config['link_mode'] ? BSC_TV_Content::url( $item['url'] ?? '' ) : '' );
 						$tag = $href ? 'a' : 'div';
-						$times = wp_date( 'H:i', $start ) . ' – ' . ( $item['end'] ? wp_date( 'H:i', $end ) : 'En direct' );
+						$format = ! empty( $item['end'] ) && $end - $start < MINUTE_IN_SECONDS ? 'H:i:s' : 'H:i';
+						$times = wp_date( $format, $start ) . ' – ' . ( $item['end'] ? wp_date( $format, $end ) : 'En direct' );
 						$creator = $item['creator'] ?: ( $item['channel'] ?? '' );
 						$profile = BSC_TV_Content::url( $item['profile_url'] ?? '' );
 						$description = $item['title'] . ' · ' . $times . ( ! empty( $item['continued'] ) ? ' · Suite du programme précédent' : '' );

@@ -23,8 +23,11 @@
 		state.disposed = true;
 		state.controller?.abort();
 		state.observer?.disconnect();
+		window.clearTimeout(state.focusTimer);
 		root.removeEventListener('error', hideBrokenImage, true);
 		state.content.removeEventListener('click', state.click);
+		state.content.removeEventListener('focusout', state.focusout);
+		state.pending = null;
 		active.delete(root);
 		guides.delete(root);
 	}
@@ -37,7 +40,7 @@
 			url = new URL(root.dataset.bscTvGuide, document.baseURI);
 			if (url.origin !== new URL(document.baseURI).origin || !['http:', 'https:'].includes(url.protocol) || !(/\/bsc-tv\/v1\/programme\/?$/.test(url.pathname) || url.searchParams.get('rest_route') === '/bsc-tv/v1/programme')) return null;
 		} catch { return null; }
-		const state = { content, url, loading: false, disposed: false, lastRequest: -Infinity, lastHtml: content.innerHTML, groupsVisible: 1, visible: !window.IntersectionObserver };
+		const state = { root, content, url, loading: false, disposed: false, lastRequest: -Infinity, lastHtml: content.innerHTML, groupsVisible: 1, visible: !window.IntersectionObserver, pending: null };
 		guides.set(root, state);
 		active.add(root);
 		root.addEventListener('error', hideBrokenImage, true);
@@ -50,6 +53,13 @@
 			nextDate.focus();
 		};
 		content.addEventListener('click', state.click);
+		state.focusout = () => {
+			window.clearTimeout(state.focusTimer);
+			state.focusTimer = window.setTimeout(() => {
+				if (state.pending !== null && !content.contains(document.activeElement)) applyData(state, state.pending);
+			}, 0);
+		};
+		content.addEventListener('focusout', state.focusout);
 		for (const image of content.querySelectorAll('img')) if (image.complete && !image.naturalWidth) image.hidden = true;
 		showGroups(state);
 		if (window.IntersectionObserver) {
@@ -62,12 +72,26 @@
 		}
 		return state;
 	}
+	function applyData(state, html) {
+		if (state.disposed || !state.root.isConnected) return;
+		const { content } = state;
+		if (content.contains(document.activeElement)) { state.pending = html; return; }
+		state.pending = null;
+		if (state.lastHtml === html) return;
+		const scrolls = new Map(Array.from(content.querySelectorAll('[data-guide-day]'), day => [day.dataset.guideDay, day.querySelector('.bsc-guide__scroll')?.scrollLeft || 0]));
+		content.innerHTML = html;
+		showGroups(state);
+		for (const day of content.querySelectorAll('[data-guide-day]')) {
+			const grid = day.querySelector('.bsc-guide__scroll');
+			if (grid) grid.scrollLeft = scrolls.get(day.dataset.guideDay) || 0;
+		}
+		state.lastHtml = html;
+	}
 	async function refresh(root) {
 		if (!root.isConnected) { dispose(root); return; }
 		const state = init(root);
 		if (!state || state.loading || state.disposed || !state.visible || document.hidden) return;
 		if (performance.now() - state.lastRequest < 5000) return;
-		const { content } = state;
 		state.loading = true;
 		state.lastRequest = performance.now();
 		const controller = state.controller = new AbortController();
@@ -76,19 +100,9 @@
 			const response = await fetch(state.url, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal });
 			if (!response.ok) return;
 			const data = await response.json();
-			if (state.disposed || !root.isConnected || typeof data.html !== 'string' || state.lastHtml === data.html) return;
-			const focused = document.activeElement;
-			if (content.contains(focused) && !focused.matches('[data-guide-date]')) return;
-			const focusedDate = content.contains(focused) ? focused?.closest('[data-guide-day]')?.dataset.guideDay : null;
-			const scrolls = new Map(Array.from(content.querySelectorAll('[data-guide-day]'), day => [day.dataset.guideDay, day.querySelector('.bsc-guide__scroll')?.scrollLeft || 0]));
-			content.innerHTML = data.html;
-			showGroups(state);
-			for (const day of content.querySelectorAll('[data-guide-day]')) {
-				const grid = day.querySelector('.bsc-guide__scroll');
-				if (grid) grid.scrollLeft = scrolls.get(day.dataset.guideDay) || 0;
-				if (day.dataset.guideDay === focusedDate) day.querySelector('[data-guide-date]').focus({ preventScroll: true });
-			}
-			state.lastHtml = data.html;
+			if (state.disposed || !root.isConnected || typeof data.html !== 'string') return;
+			if (state.lastHtml === data.html) { state.pending = null; return; }
+			applyData(state, data.html);
 		} catch {
 			// Keep the visible schedule until WordPress is available again.
 		} finally {
