@@ -55,8 +55,8 @@ final class BSC_TV_Home {
 		$label = $config[ $badge . '_label' ];
 		$link = 'watch' === $config['link_mode'] ? $watch : ( 'source' === $config['link_mode'] ? BSC_TV_Content::url( $item['url'] ?? '' ) : '' );
 		$title = $item['title'] ?? ''; $image = 'yes' === $config['show_images'] ? BSC_TV_Content::url( $item['image'] ?? '' ) : '';
-		$short = ! empty( $item['end'] ) && $item['end'] - ( $item['start'] ?? 0 ) < MINUTE_IN_SECONDS;
-		$clock_format = 'seconds' === $config['time_precision'] || ( 'auto' === $config['time_precision'] && ( $music || $short ) ) ? 'H:i:s' : 'H:i';
+		$subminute = ! empty( $item['end'] ) && $item['end'] - ( $item['start'] ?? 0 ) < MINUTE_IN_SECONDS;
+		$clock_format = 'seconds' === $config['time_precision'] || ( 'auto' === $config['time_precision'] && ( $music || $subminute ) ) ? 'H:i:s' : 'H:i';
 		$format = ( wp_date( 'Y-m-d', $item['start'] ?? 0 ) === wp_date( 'Y-m-d', $now ?? time() ) ? '' : 'd/m · ' ) . $clock_format;
 		?>
 		<div class="bsc-tv-home__card bsc-tv-home__card--<?php echo esc_attr( $phase ); ?><?php echo $image ? ' bsc-tv-home__card--image' : ''; ?>">

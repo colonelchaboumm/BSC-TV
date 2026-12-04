@@ -4,7 +4,9 @@
 
 - **Programme du jour** : une réponse arrivée pendant que le clavier se trouve sur un lien est conservée. Elle est affichée dès que le focus quitte la liste, sans attendre une nouvelle requête. Le contenu consulté ne disparaît pas sous le focus.
 - **Grille des programmes** : même comportement pour les liens et les en-têtes de date, y compris si le serveur renvoie une grille vide. Les dates déployées et la position horizontale sont conservées lors du remplacement.
-- **Horaires des Shorts** : les éléments de moins d'une minute montrent heures, minutes et secondes dans le programme du jour et la grille TV. La durée réelle, la place dans la grille et l'horloge commune des chaînes restent identiques. Dans la liste du jour, le choix explicite « minutes » dans Elementor reste prioritaire.
+- **Horaires des programmes très courts** : les éléments de moins d'une minute, qu'il s'agisse de Shorts ou non, montrent heures, minutes et secondes dans le programme du jour et la grille TV. Ce seuil ne classe pas les vidéos et ne les raccourcit pas. Les Shorts YouTube peuvent durer jusqu'à trois minutes ; BSC TV conserve leur durée officielle et les tests couvrent notamment 179 secondes sur World et France. La place dans la grille et l'horloge commune des chaînes restent identiques. Dans la liste du jour, le choix explicite « minutes » dans Elementor reste prioritaire.
+
+[Règle officielle YouTube pour les Shorts jusqu'à trois minutes](https://support.google.com/youtube/answer/15424877).
 
 ## Périmètre contrôlé
 
