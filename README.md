@@ -1,6 +1,6 @@
 # BSC TV
 
-**1.37.1 · Fluidité des programmes** : les listes du jour et la grille TV appliquent dès la sortie du focus clavier la dernière mise à jour reçue, même quand la nouvelle grille est vide. Les Shorts de moins d'une minute affichent leurs secondes réelles dans ces deux widgets ; le réglage Elementor « minutes » reste disponible. Aucun horaire de diffusion ni import n'est modifié. [Audit et validation](AUDIT_1.37.1.md).
+**1.37.1 · Fluidité des programmes** : les listes du jour et la grille TV appliquent dès la sortie du focus clavier la dernière mise à jour reçue, même quand la nouvelle grille est vide. Les programmes de moins d'une minute, Shorts compris, affichent leurs secondes réelles dans ces deux widgets ; les Shorts jusqu'à trois minutes gardent leur durée officielle intégrale. Le réglage Elementor « minutes » reste disponible. Aucun horaire de diffusion ni import n'est modifié. [Audit et validation](AUDIT_1.37.1.md).
 
 **1.37.0 · Widget TV d’accueil** : nouveau widget Elementor **Accueil · En cours et à suivre**, avec grand logo à gauche et deux cartes à droite dans le style BSC News. Ajout, retrait et réorganisation des chaînes, personnalisation des identités, images, textes, couleurs, contours, boutons et typographies. Actualisation visible uniquement, liens vers le bon onglet du live et aucune intégration vidéo sur l’accueil. [Utilisation](HOME.md).
 

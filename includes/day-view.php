@@ -14,7 +14,7 @@
 		$label = $config[ ( 'live' === $badge ? 'live' : $badge ) . '_label' ];
 		$href = 'watch' === $config['link_mode'] ? $config['watch_url'] : ( 'source' === $config['link_mode'] ? $item['url'] : '' );
 		$external = 'source' === $config['link_mode'] || $config['watch_external']; ?>
-		<?php $music = ! empty( $item['music'] ); $short = ! empty( $item['end'] ) && $item['display_end'] - $item['display_start'] < MINUTE_IN_SECONDS; $format = 'seconds' === $config['time_precision'] || ( 'auto' === $config['time_precision'] && ( $music || $short ) ) ? 'H:i:s' : 'H:i'; ?>
+		<?php $music = ! empty( $item['music'] ); $subminute = ! empty( $item['end'] ) && $item['display_end'] - $item['display_start'] < MINUTE_IN_SECONDS; $format = 'seconds' === $config['time_precision'] || ( 'auto' === $config['time_precision'] && ( $music || $subminute ) ) ? 'H:i:s' : 'H:i'; ?>
 		<li class="bsc-day__item bsc-day__item--<?php echo esc_attr( $phase ); ?><?php echo $music ? ' bsc-day__item--music' : ''; ?>"<?php echo $item['on_air'] ? ' aria-current="true"' : ''; ?> data-day-key="<?php echo esc_attr( $item['key'] . ':' . $item['start'] ); ?>">
 			<?php if ( 'yes' === $config['show_times'] ) : ?><div class="bsc-day__times"><time datetime="<?php echo esc_attr( gmdate( DATE_ATOM, $item['display_start'] ) ); ?>"><?php echo esc_html( wp_date( $format, $item['display_start'] ) ); ?></time><span><?php echo esc_html( $item['end'] ? wp_date( $format, $item['display_end'] ) : 'En direct' ); ?></span></div><?php endif; ?>
 			<div class="bsc-day__body">
